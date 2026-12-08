@@ -13,7 +13,7 @@ function respond(status: number, body?: unknown) {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
 }
 
-const GAME: Game = { id: 'g1', date: '2026-10-24', time: '19:00', paid: [], draw: null }
+const GAME: Game = { id: 'g1', date: '2026-10-24', time: '19:00', revision: 0, paid: [], draw: null }
 
 function setup(routes: Routes) {
   const fetchMock = vi.fn(async (path: string, init: RequestInit = {}) => {
@@ -166,6 +166,8 @@ describe('rascunho e Salvar', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull())
     expect(puts(f)).toHaveLength(1)
     expect(JSON.parse(body(puts(f)[0]))).toEqual({
+      gameId: 'g1',
+      revision: 0,
       paid: ['p2'],
       draw: { teamCount: 2, teamSize: 1, teams: [[], []], reserves: [], locks: {} },
     })
@@ -257,6 +259,14 @@ describe('rascunho e Salvar', () => {
     fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
     fireEvent.click(saveBtn())
     await waitFor(() => expect(calls(f, 'GET /api/admin/bootstrap')).toHaveLength(2))
+  })
+
+  it('409 ao salvar (outra aba salvou antes) recarrega e explica', async () => {
+    const f = setup(loaded({ 'PUT /api/admin/game/state': { status: 409, body: { error: 'conflito' } } }))
+    fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
+    fireEvent.click(saveBtn())
+    await waitFor(() => expect(calls(f, 'GET /api/admin/bootstrap')).toHaveLength(2))
+    expect((await screen.findByRole('alert')).textContent).toContain('alterado em outro lugar')
   })
 
   it('com edições pendentes o navegador avisa antes de sair', async () => {

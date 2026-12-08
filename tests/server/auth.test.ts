@@ -3,6 +3,8 @@ import { createTestDb } from '../helpers/testDb'
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
+  bumpSessionGeneration,
+  getSessionGeneration,
   clearFailedLogins,
   clearSessionCookie,
   isLoginBlocked,
@@ -35,39 +37,59 @@ describe('verifyPassword', () => {
 
 describe('sessão', () => {
   it('token válido passa', async () => {
-    const t = await signSession(SECRET, NOW)
-    expect(await verifySession(t, SECRET, NOW)).toBe(true)
+    const t = await signSession(SECRET, NOW, 0)
+    expect(await verifySession(t, SECRET, NOW, 0)).toBe(true)
   })
   it('token com um caractere hex trocado falha', async () => {
-    const t = await signSession(SECRET, NOW)
+    const t = await signSession(SECRET, NOW, 0)
     const last = t[t.length - 1]
     const bad = t.slice(0, -1) + (last === '0' ? '1' : '0')
-    expect(await verifySession(bad, SECRET, NOW)).toBe(false)
+    expect(await verifySession(bad, SECRET, NOW, 0)).toBe(false)
   })
   it('token assinado com outro segredo falha', async () => {
-    const t = await signSession('outro', NOW)
-    expect(await verifySession(t, SECRET, NOW)).toBe(false)
+    const t = await signSession('outro', NOW, 0)
+    expect(await verifySession(t, SECRET, NOW, 0)).toBe(false)
   })
   it('30 dias + 1 segundo de idade falha, 29 dias passa', async () => {
-    const t = await signSession(SECRET, NOW)
-    expect(await verifySession(t, SECRET, new Date(NOW.getTime() + 30 * DAY + 1000))).toBe(false)
-    expect(await verifySession(t, SECRET, new Date(NOW.getTime() + 29 * DAY))).toBe(true)
+    const t = await signSession(SECRET, NOW, 0)
+    expect(await verifySession(t, SECRET, new Date(NOW.getTime() + 30 * DAY + 1000), 0)).toBe(false)
+    expect(await verifySession(t, SECRET, new Date(NOW.getTime() + 29 * DAY), 0)).toBe(true)
   })
   it('expira exatamente aos 30 dias', async () => {
-    const t = await signSession(SECRET, NOW)
+    const t = await signSession(SECRET, NOW, 0)
     expect(SESSION_MAX_AGE_SECONDS).toBe(2592000)
-    expect(await verifySession(t, SECRET, new Date(NOW.getTime() + 30 * DAY))).toBe(false)
+    expect(await verifySession(t, SECRET, new Date(NOW.getTime() + 30 * DAY), 0)).toBe(false)
   })
   it('tokens malformados retornam false sem lançar', async () => {
     const hex = 'a'.repeat(64)
-    for (const t of ['', 'abc', 'a.b.c', '123.zz', '-1.' + hex, `9999999999999.${hex}.x`, `abc.${hex}`]) {
-      expect(await verifySession(t, SECRET, NOW)).toBe(false)
+    for (const t of ['', 'abc', 'a.b.c', '123.0.zz', '-1.0.' + hex, `9999999999999.0.${hex}.x`, `abc.0.${hex}`, `123.${hex}`, `123.x.${hex}`]) {
+      expect(await verifySession(t, SECRET, NOW, 0)).toBe(false)
     }
   })
+  it('geração diferente da atual falha (logout invalida tudo)', async () => {
+    const t = await signSession(SECRET, NOW, 3)
+    expect(await verifySession(t, SECRET, NOW, 3)).toBe(true)
+    expect(await verifySession(t, SECRET, NOW, 4)).toBe(false)
+  })
+  it('trocar a geração no token invalida a assinatura', async () => {
+    const t = await signSession(SECRET, NOW, 3)
+    const [exp, , sig] = t.split('.')
+    expect(await verifySession(`${exp}.4.${sig}`, SECRET, NOW, 4)).toBe(false)
+  })
   it('segredo vazio nunca assina nem valida', async () => {
-    await expect(signSession('', NOW)).rejects.toThrow()
-    const t = await signSession(SECRET, NOW)
-    expect(await verifySession(t, '', NOW)).toBe(false)
+    await expect(signSession('', NOW, 0)).rejects.toThrow()
+    const t = await signSession(SECRET, NOW, 0)
+    expect(await verifySession(t, '', NOW, 0)).toBe(false)
+  })
+})
+
+describe('geração de sessão', () => {
+  it('começa em 0 e cada bump soma 1', async () => {
+    const db = createTestDb()
+    expect(await getSessionGeneration(db)).toBe(0)
+    await bumpSessionGeneration(db)
+    await bumpSessionGeneration(db)
+    expect(await getSessionGeneration(db)).toBe(2)
   })
 })
 

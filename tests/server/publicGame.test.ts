@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createTestDb } from '../helpers/testDb'
 import { archivePlayer, createPlayer } from '../../src/server/players'
-import { createGame, saveDraw, setPaid, setSetting } from '../../src/server/games'
+import { createGame, setSetting } from '../../src/server/games'
+import { pay, setDraw } from '../helpers/gameState'
 import { getPublicGame } from '../../src/server/publicGame'
 
 const created = new Date('2026-10-19T15:00:00Z')
@@ -14,11 +15,11 @@ async function setup(withDraw = true) {
   const c = await createPlayer(db, { name: 'Cris', rating: 2.5 })
   const d = await createPlayer(db, { name: 'Davi', rating: 1.5 })
   await createGame(db, '2026-10-19', created)
-  await setPaid(db, a.id, true)
-  await setPaid(db, b.id, true)
-  await setPaid(db, c.id, true)
+  await pay(db, a.id)
+  await pay(db, b.id)
+  await pay(db, c.id)
   if (withDraw) {
-    await saveDraw(db, {
+    await setDraw(db, {
       teamCount: 2,
       teamSize: 1,
       teams: [[a.id], [b.id]],
@@ -149,8 +150,8 @@ describe('getPublicGame', () => {
       const li = await createPlayer(db, { name: 'Li', rating: 1 })
       const mo = await createPlayer(db, { name: 'Mo', rating: 1.5 })
       await createGame(db, '2026-10-19', created)
-      for (const p of [zeca, bia, ana, xu, li, mo]) await setPaid(db, p.id, true)
-      await saveDraw(db, {
+      for (const p of [zeca, bia, ana, xu, li, mo]) await pay(db, p.id)
+      await setDraw(db, {
         teamCount: 2,
         teamSize: 3,
         teams: [
@@ -181,8 +182,8 @@ describe('getPublicGame', () => {
         ps.push(await createPlayer(db, { name, rating }))
       }
       await createGame(db, '2026-10-19', created)
-      for (const p of ps) await setPaid(db, p.id, true)
-      await saveDraw(db, {
+      for (const p of ps) await pay(db, p.id)
+      await setDraw(db, {
         teamCount: 2,
         teamSize: 1,
         teams: [[ps[3].id], [ps[2].id]],
@@ -212,7 +213,7 @@ describe('getPublicGame time', () => {
     const db = createTestDb()
     const a = await createPlayer(db, { name: 'Ana', rating: 3.5 })
     await createGame(db, '2026-10-19', created, '20:30')
-    await setPaid(db, a.id, true)
+    await pay(db, a.id)
     const game = await getPublicGame(db, created)
     expect(game?.time).toBe('20:30')
     expect(game?.showStars).toBe(false)

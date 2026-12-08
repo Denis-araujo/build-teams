@@ -21,7 +21,7 @@ const DRAW = (over: Partial<DrawState> = {}): DrawState => ({
   locks: {},
   ...over,
 })
-const GAME = (draw: DrawState | null): Game => ({ id: 'g', date: '2026-10-24', time: '19:00', paid: PAID, draw })
+const GAME = (draw: DrawState | null): Game => ({ id: 'g', date: '2026-10-24', time: '19:00', revision: 0, paid: PAID, draw })
 
 /** Espiona drops que chegam acima do card: a linha deve parar a propagação. */
 const parentDrop = vi.fn()

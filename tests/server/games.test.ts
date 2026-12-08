@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestDb } from '../helpers/testDb'
-import { NotFoundError, ValidationError } from '../../src/server/errors'
+import { ConflictError, NotFoundError, ValidationError } from '../../src/server/errors'
 import { archivePlayer, createPlayer } from '../../src/server/players'
 import {
   archivePlayerInGame,
@@ -9,16 +9,19 @@ import {
   getActiveGame,
   getSetting,
   isUniqueViolation,
-  saveDraw,
   saveGameState,
-  setAllPaid,
-  setPaid,
   setSetting,
   updateGameDate,
 } from '../../src/server/games'
 import type { DrawState } from '../../src/shared/types'
 
 const now = new Date('2026-10-19T15:00:00Z')
+
+/** Salva confirmações e sorteio no jogo ativo, na revisão atual (como o painel faz). */
+async function save(db: D1Database, paid: string[], draw: DrawState | null = null) {
+  const g = (await getActiveGame(db))!
+  return saveGameState(db, { gameId: g.id, revision: g.revision }, paid, draw)
+}
 
 async function setup() {
   const db = createTestDb()
@@ -73,7 +76,7 @@ describe('games', () => {
 
   it('updateGameDate with time changes the hour, without keeps it', async () => {
     const { db, a } = await setup()
-    await setPaid(db, a.id, true)
+    await save(db, [a.id])
     const g1 = await updateGameDate(db, '2026-10-20', now, '21:15')
     expect(g1).toMatchObject({ date: '2026-10-20', time: '21:15', paid: [a.id] })
     const g2 = await updateGameDate(db, '2026-10-25', now)
@@ -99,7 +102,7 @@ describe('games', () => {
 
   it('updates the date keeping paid and draw', async () => {
     const { db, a } = await setup()
-    await setPaid(db, a.id, true)
+    await save(db, [a.id])
     const g = await updateGameDate(db, '2026-10-25', now)
     expect(g.date).toBe('2026-10-25')
     expect(g.paid).toEqual([a.id])
@@ -111,70 +114,9 @@ describe('games', () => {
     await expect(updateGameDate(createTestDb(), '2026-10-25', now)).rejects.toThrow(NotFoundError)
   })
 
-  it('marks and unmarks payment idempotently', async () => {
-    const { db, a } = await setup()
-    await setPaid(db, a.id, true)
-    expect((await setPaid(db, a.id, true)).paid).toEqual([a.id])
-    expect((await setPaid(db, a.id, false)).paid).toEqual([])
-  })
-
-  it('setPaid fails for unknown player and without game', async () => {
-    const { db } = await setup()
-    await expect(setPaid(db, 'nope', true)).rejects.toThrow(NotFoundError)
-    await expect(setPaid(createTestDb(), 'x', true)).rejects.toThrow(NotFoundError)
-  })
-
-  it('unmarking removes the player from teams, reserves and locks', async () => {
-    const { db, a, b, c } = await setup()
-    for (const p of [a, b, c]) await setPaid(db, p.id, true)
-    await saveDraw(db, {
-      teamCount: 2,
-      teamSize: 2,
-      teams: [[a.id, b.id], []],
-      reserves: [c.id],
-      locks: { [a.id]: 0, [c.id]: 1 },
-    })
-    const g1 = await setPaid(db, a.id, false)
-    expect(g1.draw).toEqual({
-      teamCount: 2,
-      teamSize: 2,
-      teams: [[b.id], []],
-      reserves: [c.id],
-      locks: { [c.id]: 1 },
-    })
-    const g2 = await setPaid(db, c.id, false)
-    expect(g2.draw!.reserves).toEqual([])
-    expect(g2.draw!.locks).toEqual({})
-    expect((await getActiveGame(db))!.draw).toEqual(g2.draw)
-  })
-
-  it('saveDraw rejects unpaid player and keeps previous draw', async () => {
-    const { db, a, b } = await setup()
-    await setPaid(db, a.id, true)
-    const good: DrawState = { teamCount: 2, teamSize: 2, teams: [[a.id], []], reserves: [], locks: {} }
-    await saveDraw(db, good)
-    const bad: DrawState = { ...good, teams: [[a.id], [b.id]] }
-    await expect(saveDraw(db, bad)).rejects.toThrow(ValidationError)
-    expect((await getActiveGame(db))!.draw).toEqual(good)
-  })
-
-  it('saveDraw without active game is not found', async () => {
-    const state: DrawState = { teamCount: 2, teamSize: 2, teams: [[], []], reserves: [], locks: {} }
-    await expect(saveDraw(createTestDb(), state)).rejects.toThrow(NotFoundError)
-  })
-
-  it('valid saveDraw is returned by getActiveGame', async () => {
-    const { db, a } = await setup()
-    await setPaid(db, a.id, true)
-    const state: DrawState = { teamCount: 3, teamSize: 4, teams: [[a.id], [], []], reserves: [], locks: {} }
-    const g = await saveDraw(db, state)
-    expect(g.draw).toEqual(state)
-    expect((await getActiveGame(db))!.draw).toEqual(state)
-  })
-
   it('deleteActiveGame removes payments and writes no history', async () => {
     const { db, a } = await setup()
-    await setPaid(db, a.id, true)
+    await save(db, [a.id])
     await deleteActiveGame(db)
     expect(await getActiveGame(db)).toBeNull()
     const paid = await db.prepare('SELECT COUNT(*) AS n FROM game_paid').first<{ n: number }>()
@@ -199,248 +141,9 @@ describe('games', () => {
     expect(isUniqueViolation('x')).toBe(false)
   })
 
-  describe('setAllPaid', () => {
-    const full = (a: string, b: string, c: string): DrawState => ({
-      teamCount: 2,
-      teamSize: 2,
-      teams: [[a, c], [b]],
-      reserves: [],
-      locks: { [a]: 0 },
-    })
-
-    it('true marks exactly the non-archived players, idempotently', async () => {
-      const { db, a, b, c } = await setup()
-      await archivePlayer(db, c.id)
-      const g = await setAllPaid(db, true)
-      expect(g.paid.sort()).toEqual([a.id, b.id].sort())
-      const again = await setAllPaid(db, true)
-      expect(again.paid.sort()).toEqual([a.id, b.id].sort())
-    })
-
-    it('true keeps an existing draw intact', async () => {
-      const { db, a, b } = await setup()
-      await setPaid(db, a.id, true)
-      await setPaid(db, b.id, true)
-      const state: DrawState = { teamCount: 2, teamSize: 2, teams: [[a.id], [b.id]], reserves: [], locks: {} }
-      await saveDraw(db, state)
-      const g = await setAllPaid(db, true)
-      expect(g.draw).toEqual(state)
-      expect(g.paid).toHaveLength(3)
-    })
-
-    it('a player created after setAllPaid(true) starts unpaid', async () => {
-      const { db } = await setup()
-      await setAllPaid(db, true)
-      const d = await createPlayer(db, { name: 'Davi', rating: 3 })
-      expect((await getActiveGame(db))!.paid).not.toContain(d.id)
-    })
-
-    it('false clears payments and empties the stored draw, keeping counts', async () => {
-      const { db, a, b, c } = await setup()
-      await setAllPaid(db, true)
-      await saveDraw(db, { teamCount: 2, teamSize: 2, teams: [[a.id, c.id], [b.id]], reserves: [], locks: { [a.id]: 0 } })
-      const g = await setAllPaid(db, false)
-      expect(g.paid).toEqual([])
-      expect(g.draw).toEqual({ teamCount: 2, teamSize: 2, teams: [[], []], reserves: [], locks: {} })
-    })
-
-    it('false with reserves empties them too', async () => {
-      const { db, a, b, c } = await setup()
-      await setAllPaid(db, true)
-      await saveDraw(db, { teamCount: 2, teamSize: 1, teams: [[a.id], [b.id]], reserves: [c.id], locks: {} })
-      const g = await setAllPaid(db, false)
-      expect(g.draw).toEqual({ teamCount: 2, teamSize: 1, teams: [[], []], reserves: [], locks: {} })
-    })
-
-    it('false without a stored draw leaves draw null', async () => {
-      const { db } = await setup()
-      await setAllPaid(db, true)
-      const g = await setAllPaid(db, false)
-      expect(g.paid).toEqual([])
-      expect(g.draw).toBeNull()
-    })
-
-    it('without an active game throws NotFoundError', async () => {
-      const db = createTestDb()
-      await expect(setAllPaid(db, true)).rejects.toThrow(NotFoundError)
-      await expect(setAllPaid(db, false)).rejects.toThrow(NotFoundError)
-    })
-  })
-
-  describe('concurrency', () => {
-    // Runs `hook` after a matching read/write: `all` of game_paid (gap between read and
-    // phase 1) or `run` of the revision-guarded UPDATE (gap between phase 1 and phase 2).
-    function withGap(
-      db: D1Database,
-      where: 'read' | 'phase1',
-      hook: () => Promise<void>,
-      once = true,
-    ): D1Database {
-      let done = false
-      type Stmt = D1PreparedStatement
-      const fire = async () => {
-        if (once && done) return
-        done = true
-        await hook()
-      }
-      const wrap = (stmt: Stmt, sql: string): Stmt =>
-        ({
-          ...stmt,
-          bind: (...a: unknown[]) => wrap(stmt.bind(...a), sql),
-          all: async () => {
-            const r = await stmt.all()
-            if (where === 'read' && /FROM game_paid WHERE game_id/.test(sql)) await fire()
-            return r
-          },
-          run: async () => {
-            const r = await stmt.run()
-            if (where === 'phase1' && /^UPDATE games SET (draw_json = \?, )?revision = revision \+ 1 WHERE id = \? AND state/.test(sql) && !/team_count/.test(sql)) {
-              await fire()
-            }
-            return r
-          },
-        }) as unknown as Stmt
-      return new Proxy(db, {
-        get: (t, k) => (k === 'prepare' ? (sql: string) => wrap(t.prepare(sql), sql) : (t as never)[k]),
-      })
-    }
-
-    it('saveDraw never stores a player unpaid concurrently', async () => {
-      const { db, a, b } = await setup()
-      await setPaid(db, a.id, true)
-      await setPaid(db, b.id, true)
-      const state: DrawState = { teamCount: 2, teamSize: 2, teams: [[a.id], [b.id]], reserves: [], locks: {} }
-      const racy = withGap(db, 'read', async () => {
-        await setPaid(db, b.id, false)
-      })
-      await expect(saveDraw(racy, state)).rejects.toThrow(ValidationError)
-      const g = (await getActiveGame(db))!
-      expect(g.paid).toEqual([a.id])
-      expect(JSON.stringify(g.draw)).not.toContain(b.id)
-    })
-
-    it('setPaid(false) does not overwrite a concurrent saveDraw', async () => {
-      const { db, a, b, c } = await setup()
-      for (const p of [a, b, c]) await setPaid(db, p.id, true)
-      await saveDraw(db, { teamCount: 2, teamSize: 2, teams: [[a.id], [b.id]], reserves: [], locks: {} })
-      const edited: DrawState = { teamCount: 2, teamSize: 2, teams: [[a.id, c.id], [b.id]], reserves: [], locks: {} }
-      const racy = withGap(db, 'read', async () => {
-        await saveDraw(db, edited)
-      })
-      const g = await setPaid(racy, a.id, false)
-      expect(g.paid.sort()).toEqual([b.id, c.id].sort())
-      expect(g.draw!.teams).toEqual([[c.id], [b.id]])
-    })
-
-    async function unpaidScenario(where: 'read' | 'phase1', once: boolean) {
-      const { db, a, b } = await setup()
-      await setPaid(db, a.id, true)
-      await setPaid(db, b.id, true)
-      await saveDraw(db, { teamCount: 2, teamSize: 2, teams: [[a.id], [b.id]], reserves: [], locks: {} })
-      const again: DrawState = { teamCount: 2, teamSize: 2, teams: [[b.id], [a.id]], reserves: [], locks: {} }
-      const racy = withGap(db, where, async () => {
-        await saveDraw(db, again)
-      }, once)
-      const result = await setPaid(racy, a.id, false).then(
-        () => 'ok',
-        (e) => e,
-      )
-      const g = (await getActiveGame(db))!
-      return { a, b, result, g }
-    }
-
-    it.each(['read', 'phase1'] as const)(
-      'setPaid(false) vs competing saveDraw including the player (%s gap) stays consistent',
-      async (where) => {
-        const { a, b, result, g } = await unpaidScenario(where, true)
-        expect(result).toBe('ok')
-        expect(g.paid).toEqual([b.id])
-        expect(JSON.stringify(g.draw)).not.toContain(a.id)
-      },
-    )
-
-    it('exhausted attempts leave game_paid untouched', async () => {
-      const { a, b, result, g } = await unpaidScenario('phase1', false)
-      expect(result).toBeInstanceOf(ValidationError)
-      expect(g.paid.sort()).toEqual([a.id, b.id].sort())
-    })
-
-    describe('setAllPaid races', () => {
-      const noUnpaidInDraw = (g: { paid: string[]; draw: DrawState | null }) => {
-        if (!g.draw) return
-        const ids = [...g.draw.teams.flat(), ...g.draw.reserves, ...Object.keys(g.draw.locks)]
-        for (const id of ids) expect(g.paid).toContain(id)
-      }
-
-      async function prepared() {
-        const s = await setup()
-        await setAllPaid(s.db, true)
-        await saveDraw(s.db, { teamCount: 2, teamSize: 2, teams: [[s.a.id], [s.b.id]], reserves: [], locks: {} })
-        return s
-      }
-
-      it.each(['read', 'phase1'] as const)('false vs competing saveDraw (%s gap) keeps the invariant and recovers', async (where) => {
-        const { db, a, b, c } = await prepared()
-        const racy = withGap(db, where, async () => {
-          await saveDraw(db, { teamCount: 2, teamSize: 2, teams: [[a.id, c.id], [b.id]], reserves: [], locks: {} })
-        })
-        const g = await setAllPaid(racy, false)
-        expect(g.paid).toEqual([])
-        expect(g.draw!.teams).toEqual([[], []])
-        noUnpaidInDraw(g)
-      })
-
-      it('false exhausted by competing writes leaves game_paid untouched', async () => {
-        const { db, a, b } = await prepared()
-        const racy = withGap(db, 'phase1', async () => {
-          await saveDraw(db, { teamCount: 2, teamSize: 2, teams: [[b.id], [a.id]], reserves: [], locks: {} })
-        }, false)
-        await expect(setAllPaid(racy, false)).rejects.toThrow(ValidationError)
-        const g = (await getActiveGame(db))!
-        expect(g.paid).toHaveLength(3)
-        noUnpaidInDraw(g)
-      })
-
-      it.each(['read', 'phase1'] as const)('true vs competing setPaid (%s gap) ends with everyone paid', async (where) => {
-        const { db, a } = await setup()
-        const racy = withGap(db, where, async () => {
-          await setPaid(db, a.id, true)
-        })
-        const g = await setAllPaid(racy, true)
-        expect(g.paid).toHaveLength(3)
-      })
-
-      it('true: a saveDraw validated against the old paid list never stores an unpaid player', async () => {
-        const { db, a, b } = await setup()
-        await setPaid(db, a.id, true)
-        await setPaid(db, b.id, true)
-        const racy = withGap(db, 'read', async () => {
-          await setAllPaid(db, false)
-        })
-        await expect(
-          saveDraw(racy, { teamCount: 2, teamSize: 2, teams: [[a.id], [b.id]], reserves: [], locks: {} }),
-        ).rejects.toThrow(ValidationError)
-        const g = (await getActiveGame(db))!
-        expect(g.paid).toEqual([])
-        noUnpaidInDraw(g)
-      })
-
-      it('true exhausted by competing writes does not half-apply', async () => {
-        const { db, a } = await setup()
-        await setPaid(db, a.id, true)
-        const racy = withGap(db, 'phase1', async () => {
-          await setPaid(db, a.id, true)
-        }, false)
-        await expect(setAllPaid(racy, true)).rejects.toThrow(ValidationError)
-        expect((await getActiveGame(db))!.paid).toEqual([a.id])
-      })
-    })
-  })
-
   it('archivePlayerInGame removes the player from paid, teams, reserves and locks', async () => {
     const { db, a, b, c } = await setup()
-    for (const p of [a, b, c]) await setPaid(db, p.id, true)
-    await saveDraw(db, {
+    await save(db, [a.id, b.id, c.id], {
       teamCount: 2,
       teamSize: 1,
       teams: [[a.id], [b.id]],
@@ -448,8 +151,8 @@ describe('games', () => {
       locks: { [a.id]: 0, [c.id]: 1 },
     })
     await archivePlayerInGame(db, a.id)
-    await archivePlayerInGame(db, c.id)
-    const g = await getActiveGame(db)
+    const g = await archivePlayerInGame(db, c.id)
+    expect(g).toEqual(await getActiveGame(db))
     expect(g?.paid).toEqual([b.id])
     expect(g?.draw?.teams).toEqual([[], [b.id]])
     expect(g?.draw?.reserves).toEqual([])
@@ -461,7 +164,7 @@ describe('games', () => {
   it('archivePlayerInGame works with no active game and still 404s unknown players', async () => {
     const db = createTestDb()
     const a = await createPlayer(db, { name: 'Ana', rating: 3 })
-    await archivePlayerInGame(db, a.id)
+    expect(await archivePlayerInGame(db, a.id)).toBeNull()
     const row = await db.prepare('SELECT archived FROM players WHERE id = ?').bind(a.id).first<{ archived: number }>()
     expect(row?.archived).toBe(1)
     await expect(archivePlayerInGame(db, 'nope')).rejects.toThrow(NotFoundError)
@@ -488,7 +191,7 @@ describe('saveGameState', () => {
   it('grava pagamentos e sorteio de uma vez e devolve o jogo salvo', async () => {
     const { db, a, b, c } = await setup()
     const draw = state([[a.id, b.id], []], [c.id], { [a.id]: 0 })
-    const g = await saveGameState(db, [a.id, b.id, c.id], draw)
+    const g = await save(db, [a.id, b.id, c.id], draw)
     expect([...g.paid].sort()).toEqual([a.id, b.id, c.id].sort())
     expect(g.draw).toEqual(draw)
     expect(await getActiveGame(db)).toEqual(g)
@@ -496,22 +199,22 @@ describe('saveGameState', () => {
 
   it('substitui os pagamentos anteriores e aceita sorteio nulo', async () => {
     const { db, a, b } = await setup()
-    await saveGameState(db, [a.id, b.id], state([[a.id], [b.id]]))
-    const g = await saveGameState(db, [b.id], null)
+    await save(db, [a.id, b.id], state([[a.id], [b.id]]))
+    const g = await save(db, [b.id], null)
     expect(g.paid).toEqual([b.id])
     expect(g.draw).toBeNull()
   })
 
   it('ids repetidos em paid não quebram', async () => {
     const { db, a } = await setup()
-    const g = await saveGameState(db, [a.id, a.id], null)
+    const g = await save(db, [a.id, a.id], null)
     expect(g.paid).toEqual([a.id])
   })
 
   it('sorteio com jogador fora de paid é recusado e nada muda', async () => {
     const { db, a, b } = await setup()
-    await saveGameState(db, [a.id], state([[a.id], []]))
-    await expect(saveGameState(db, [a.id], state([[a.id], [b.id]]))).rejects.toThrow(ValidationError)
+    await save(db, [a.id], state([[a.id], []]))
+    await expect(save(db, [a.id], state([[a.id], [b.id]]))).rejects.toThrow(ValidationError)
     const g = (await getActiveGame(db))!
     expect(g.paid).toEqual([a.id])
     expect(g.draw).toEqual(state([[a.id], []]))
@@ -519,13 +222,59 @@ describe('saveGameState', () => {
 
   it('jogador desconhecido ou arquivado em paid é recusado', async () => {
     const { db, a, b } = await setup()
-    await expect(saveGameState(db, ['nope'], null)).rejects.toThrow(ValidationError)
+    await expect(save(db, ['nope'], null)).rejects.toThrow(ValidationError)
     await archivePlayer(db, b.id)
-    await expect(saveGameState(db, [a.id, b.id], null)).rejects.toThrow(ValidationError)
+    await expect(save(db, [a.id, b.id], null)).rejects.toThrow(ValidationError)
     expect((await getActiveGame(db))!.paid).toEqual([])
   })
 
   it('sem jogo ativo é not found', async () => {
-    await expect(saveGameState(createTestDb(), [], null)).rejects.toThrow(NotFoundError)
+    await expect(saveGameState(createTestDb(), { gameId: 'x', revision: 0 }, [], null)).rejects.toThrow(NotFoundError)
+  })
+
+  it('revisão antiga é conflito e nada muda (outra aba salvou antes)', async () => {
+    const { db, a, b, game } = await setup()
+    await save(db, [a.id])
+    await expect(saveGameState(db, { gameId: game.id, revision: game.revision }, [b.id], null)).rejects.toThrow(
+      ConflictError,
+    )
+    expect((await getActiveGame(db))!.paid).toEqual([a.id])
+  })
+
+  it('rascunho de outro jogo é conflito, mesmo na mesma revisão', async () => {
+    const { db, a, game } = await setup()
+    await deleteActiveGame(db)
+    const other = await createGame(db, '2026-10-21', now)
+    expect(other.revision).toBe(game.revision)
+    await expect(saveGameState(db, { gameId: game.id, revision: game.revision }, [a.id], null)).rejects.toThrow(
+      ConflictError,
+    )
+    expect((await getActiveGame(db))!.paid).toEqual([])
+  })
+
+  it('escrita concorrente entre a leitura e o lote aborta o lote inteiro', async () => {
+    const { db, a, b, game } = await setup()
+    await save(db, [a.id])
+    const before = (await getActiveGame(db))!
+    // Outra escrita acontece logo antes do lote: a trava dentro da transação deve recusar tudo.
+    const racy = new Proxy(db, {
+      get: (t, k) =>
+        k === 'batch'
+          ? async (stmts: D1PreparedStatement[]) => {
+              await t.prepare('UPDATE games SET revision = revision + 1 WHERE id = ?').bind(game.id).run()
+              return t.batch(stmts)
+            }
+          : (t as never)[k],
+    })
+    await expect(
+      saveGameState(racy, { gameId: before.id, revision: before.revision }, [b.id], null),
+    ).rejects.toThrow(ConflictError)
+    expect((await getActiveGame(db))!.paid).toEqual([a.id])
+  })
+
+  it('cada salvamento avança a revisão', async () => {
+    const { db, a, game } = await setup()
+    const g = await save(db, [a.id])
+    expect(g.revision).toBeGreaterThan(game.revision)
   })
 })

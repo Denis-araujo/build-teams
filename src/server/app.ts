@@ -2,8 +2,10 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import type { DrawState } from '../shared/types'
 import {
+  bumpSessionGeneration,
   clearFailedLogins,
   clearSessionCookie,
+  getSessionGeneration,
   isLoginBlocked,
   readSessionCookie,
   recordFailedLogin,
@@ -12,22 +14,18 @@ import {
   verifyPassword,
   verifySession,
 } from './auth'
-import { NotFoundError, ValidationError } from './errors'
+import { ConflictError, NotFoundError, ValidationError } from './errors'
 import { finalizeIfExpired } from './finalize'
 import {
+  archivePlayerInGame,
   createGame,
   deleteActiveGame,
   getActiveGame,
   getSetting,
-  saveDraw,
   saveGameState,
-  archivePlayerInGame,
-  setAllPaid,
-  setPaid,
   setSetting,
   updateGameDate,
 } from './games'
-import { listHistory } from './history'
 import { createPlayer, listPlayers, updatePlayer } from './players'
 import { getPublicGame } from './publicGame'
 
@@ -85,15 +83,10 @@ export function createApp(opts: { now?: () => Date } = {}) {
     }
   })
 
-  // Primeira requisição (de qualquer pessoa) após o fim do jogo o finaliza.
-  app.use('*', async (c, next) => {
-    await finalizeIfExpired(c.env.DB, now())
-    return next()
-  })
-
   app.onError((err, c) => {
     if (err instanceof ValidationError) return c.json({ error: err.message }, 400)
     if (err instanceof NotFoundError) return c.json({ error: err.message }, 404)
+    if (err instanceof ConflictError) return c.json({ error: err.message }, 409)
     console.error(err)
     return c.json({ error: 'Erro interno' }, 500)
   })
@@ -101,13 +94,13 @@ export function createApp(opts: { now?: () => Date } = {}) {
   // Sessão obrigatória em /admin/* (menos o login). Sem segredos configurados, recusa.
   app.use('/admin/*', async (c, next) => {
     if (c.req.path === '/api/admin/login') return next()
-    const { ADMIN_PASSWORD, SESSION_SECRET } = c.env
+    const { ADMIN_PASSWORD, SESSION_SECRET, DB } = c.env
     const token = readSessionCookie(c.req.header('Cookie'))
     const ok =
       !!ADMIN_PASSWORD &&
       !!SESSION_SECRET &&
       token !== null &&
-      (await verifySession(token, SESSION_SECRET, now()))
+      (await verifySession(token, SESSION_SECRET, now(), await getSessionGeneration(DB)))
     if (!ok) return c.json({ error: 'Não autorizado' }, 401)
     return next()
   })
@@ -123,6 +116,16 @@ export function createApp(opts: { now?: () => Date } = {}) {
     }
     return next()
   })
+
+  // A primeira requisição que lê ou escreve o jogo depois do fim dele o finaliza.
+  // (GET /game finaliza dentro de getPublicGame.)
+  const finalize = async (c: Ctx, next: () => Promise<void>) => {
+    await finalizeIfExpired(c.env.DB, now())
+    return next()
+  }
+  for (const path of ['/admin/bootstrap', '/admin/game', '/admin/game/*', '/admin/players/:id']) {
+    app.use(path, finalize)
+  }
 
   app.get('/game', async (c) => c.json(await getPublicGame(c.env.DB, now())))
 
@@ -142,18 +145,19 @@ export function createApp(opts: { now?: () => Date } = {}) {
       return c.json({ error: 'Senha incorreta' }, 401)
     }
     await clearFailedLogins(DB, ip)
-    c.header('Set-Cookie', sessionCookie(await signSession(SESSION_SECRET, now())))
+    const generation = await getSessionGeneration(DB)
+    c.header('Set-Cookie', sessionCookie(await signSession(SESSION_SECRET, now(), generation)))
     return c.json({ ok: true })
   })
 
-  app.post('/admin/logout', (c) => {
+  // Sai de todos os aparelhos: os cookies emitidos antes deixam de valer.
+  app.post('/admin/logout', async (c) => {
+    await bumpSessionGeneration(c.env.DB)
     c.header('Set-Cookie', clearSessionCookie())
     return c.json({ ok: true })
   })
 
   app.get('/admin/me', (c) => c.json({ ok: true }))
-
-  app.get('/admin/players', async (c) => c.json(await listPlayers(c.env.DB)))
 
   app.post('/admin/players', async (c) => {
     const { name, rating } = await readBody(c)
@@ -168,10 +172,10 @@ export function createApp(opts: { now?: () => Date } = {}) {
     return c.json(await updatePlayer(c.env.DB, c.req.param('id'), { name, rating }))
   })
 
-  app.delete('/admin/players/:id', async (c) => {
-    await archivePlayerInGame(c.env.DB, c.req.param('id'))
-    return c.body(null, 204)
-  })
+  // Devolve o jogo ativo já sem o jogador (ou null), para o painel atualizar o que tem salvo.
+  app.delete('/admin/players/:id', async (c) =>
+    c.json({ game: await archivePlayerInGame(c.env.DB, c.req.param('id')) }),
+  )
 
   app.get('/admin/game', async (c) => c.json(await getActiveGame(c.env.DB)))
 
@@ -192,27 +196,13 @@ export function createApp(opts: { now?: () => Date } = {}) {
     return c.body(null, 204)
   })
 
-  app.put('/admin/game/paid', async (c) => {
-    const { playerId, paid } = await readBody(c)
-    if (typeof playerId !== 'string' || typeof paid !== 'boolean') throw bad()
-    return c.json(await setPaid(c.env.DB, playerId, paid))
-  })
-
-  app.put('/admin/game/paid-all', async (c) => {
-    const { paid } = await readBody(c)
-    if (typeof paid !== 'boolean') throw bad()
-    return c.json(await setAllPaid(c.env.DB, paid))
-  })
-
-  app.put('/admin/game/draw', async (c) =>
-    c.json(await saveDraw(c.env.DB, parseDraw(await readBody(c)))),
-  )
-
   app.put('/admin/game/state', async (c) => {
-    const { paid, draw } = await readBody(c)
+    const { gameId, revision, paid, draw } = await readBody(c)
+    if (typeof gameId !== 'string' || !Number.isInteger(revision)) throw bad()
     if (!isStringArray(paid) || paid.length > MAX_IDS) throw bad()
     if (draw !== null && !isObject(draw)) throw bad()
-    return c.json(await saveGameState(c.env.DB, paid, draw === null ? null : parseDraw(draw)))
+    const expected = { gameId, revision: revision as number }
+    return c.json(await saveGameState(c.env.DB, expected, paid, draw === null ? null : parseDraw(draw)))
   })
 
   // Carga inicial do painel numa requisição só (jogo, configurações e jogadores).
@@ -226,18 +216,12 @@ export function createApp(opts: { now?: () => Date } = {}) {
     return c.json({ game, settings: { memberSeesStars }, players })
   })
 
-  app.get('/admin/settings', async (c) =>
-    c.json({ memberSeesStars: await getSetting(c.env.DB, 'member_sees_stars') }),
-  )
-
   app.patch('/admin/settings', async (c) => {
     const { memberSeesStars } = await readBody(c)
     if (typeof memberSeesStars !== 'boolean') throw bad()
     await setSetting(c.env.DB, 'member_sees_stars', memberSeesStars)
     return c.json({ memberSeesStars })
   })
-
-  app.get('/admin/history', async (c) => c.json(await listHistory(c.env.DB)))
 
   return app
 }

@@ -9,6 +9,8 @@ export function todayInBrasilia(now: Date): string {
   return brasiliaFormat.format(now)
 }
 
+// Intencional: o jogo só é finalizado a partir da meia-noite (Brasília) do dia seguinte, e não no
+// horário marcado, para os times continuarem visíveis na página do membro durante e depois da pelada.
 export function isGameExpired(gameDate: string, now: Date): boolean {
   return todayInBrasilia(now) > gameDate
 }

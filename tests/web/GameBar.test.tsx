@@ -6,7 +6,7 @@ import type { Game } from '../../src/shared/types'
 
 afterEach(cleanup)
 
-const G1: Game = { id: 'g1', date: '2026-10-24', time: '20:30', paid: [], draw: null }
+const G1: Game = { id: 'g1', date: '2026-10-24', time: '20:30', revision: 0, paid: [], draw: null }
 const noop = () => {}
 
 it('o formulário abre com o dia e a hora do jogo ativo e com o jogo novo depois que ele muda', () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, UnauthorizedError, type Settings } from '../api'
 import type { DrawState, Game, Player } from '../../shared/types'
+import { withoutPlayer } from '../lib/drawEdit'
 
 export type AdminStatus = 'loading' | 'ready' | 'unauthorized' | 'error'
 
@@ -30,6 +31,8 @@ export function useAdminData(): {
   discard(): void
   /** Manda o rascunho ao servidor; lança o erro da requisição. */
   save(): Promise<void>
+  /** O servidor arquivou um jogador e devolveu o jogo salvo atualizado; o rascunho também perde o jogador. */
+  playerArchived(game: Game | null, playerId: string): void
   setSettings(s: Settings): void
   setPlayers(players: Player[]): void
 } {
@@ -75,7 +78,7 @@ export function useAdminData(): {
   }, [])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // oxlint-disable-next-line react/set-state-in-effect -- carga inicial: o efeito sincroniza com o servidor
     void reload()
   }, [reload])
 
@@ -90,10 +93,34 @@ export function useAdminData(): {
   const discard = useCallback(() => setDraft(null), [])
 
   const save = useCallback(async () => {
-    if (!activeDraft) return
-    setGame(await api.saveGameState(activeDraft.paid, activeDraft.draw))
+    if (!activeDraft || !saved) return
+    setGame(await api.saveGameState(saved, activeDraft.paid, activeDraft.draw))
     setDraft(null)
-  }, [activeDraft, setGame])
+  }, [activeDraft, saved, setGame])
 
-  return { status, game, settings, players, dirty, reload, setGame, editGame, discard, save, setSettings, setPlayers }
+  const playerArchived = useCallback((g: Game | null, playerId: string) => {
+    version.current++
+    setSaved(g)
+    setDraft((d) =>
+      d && g && d.gameId === g.id
+        ? { ...d, paid: d.paid.filter((id) => id !== playerId), draw: d.draw && withoutPlayer(d.draw, playerId) }
+        : null,
+    )
+  }, [])
+
+  return {
+    status,
+    game,
+    settings,
+    players,
+    dirty,
+    reload,
+    setGame,
+    editGame,
+    discard,
+    save,
+    playerArchived,
+    setSettings,
+    setPlayers,
+  }
 }

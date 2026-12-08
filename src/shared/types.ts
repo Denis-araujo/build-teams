@@ -19,4 +19,12 @@ export type PublicGame = {
   teamSize?: number;
 };
 
-export type Game = { id: string; date: string; time: string; paid: string[]; draw: DrawState | null };
+export type Game = {
+  id: string;
+  date: string;
+  time: string;
+  /** Muda a cada escrita no jogo; o painel a devolve ao salvar para detectar edição concorrente. */
+  revision: number;
+  paid: string[];
+  draw: DrawState | null;
+};

@@ -1,17 +1,14 @@
 import type { DrawState, Game } from '../shared/types'
 import { isGameMomentAllowed, isValidCalendarDate, isValidGameTime } from '../shared/dates'
 import { validateDrawState } from '../shared/drawValidation'
-import { NotFoundError, ValidationError } from './errors'
+import { ConflictError, NotFoundError, ValidationError } from './errors'
 import { safeParseDraw } from './draw-json'
 import { archivePlayer } from './players'
 
 export type { Game }
 
 type GameRow = { id: string; date: string; game_time: string; draw_json: string | null; revision: number }
-type Loaded = Game & { revision: number }
-
-const CHANGED = 'Os pagamentos ou o sorteio mudaram. Tente de novo.'
-const MAX_ATTEMPTS = 3
+type Loaded = Game
 
 const NO_ACTIVE = 'Não há jogo ativo'
 const DEFAULT_TEAM_COUNT = 2
@@ -42,8 +39,8 @@ async function requireActive(db: D1Database): Promise<Loaded> {
   return game
 }
 
-function publicGame({ id, date, time, paid, draw }: Loaded): Game {
-  return { id, date, time, paid, draw }
+function publicGame({ id, date, time, revision, paid, draw }: Loaded): Game {
+  return { id, date, time, revision, paid, draw }
 }
 
 export async function getActiveGame(db: D1Database): Promise<Game | null> {
@@ -115,11 +112,8 @@ export async function deleteActiveGame(db: D1Database): Promise<void> {
   ])
 }
 
-function cleanedDraw(d: DrawState | null, playerId: string): DrawState | null {
+function withoutPlayer(d: DrawState | null, playerId: string): DrawState | null {
   if (!d) return null
-  const present =
-    d.teams.some((t) => t.includes(playerId)) || d.reserves.includes(playerId) || playerId in d.locks
-  if (!present) return null
   const locks = { ...d.locks }
   delete locks[playerId]
   return {
@@ -130,122 +124,70 @@ function cleanedDraw(d: DrawState | null, playerId: string): DrawState | null {
   }
 }
 
-export async function setPaid(db: D1Database, playerId: string, paid: boolean): Promise<Game> {
-  const player = await db.prepare('SELECT id FROM players WHERE id = ?').bind(playerId).first()
+/**
+ * Primeira instrução de um lote: aborta o lote inteiro (D1 roda o lote numa transação) se o jogo
+ * não estiver mais ativo na revisão esperada. `json('conflito')` é a forma de lançar erro em SQL puro;
+ * o valor depende da linha, então o SQLite não o avalia de antemão.
+ */
+function revisionGuard(db: D1Database, gameId: string, revision: number): D1PreparedStatement {
+  return db
+    .prepare(
+      "SELECT json(CASE WHEN EXISTS (SELECT 1 FROM games WHERE id = ? AND state = 'active' AND revision = ?) THEN '1' ELSE 'conflito' END)",
+    )
+    .bind(gameId, revision)
+}
+
+const isGuardFailure = (err: unknown) => err instanceof Error && /malformed JSON/i.test(err.message)
+
+async function batchGuarded(db: D1Database, statements: D1PreparedStatement[]): Promise<boolean> {
+  try {
+    await db.batch(statements)
+    return true
+  } catch (err) {
+    if (isGuardFailure(err)) return false
+    throw err
+  }
+}
+
+const MAX_ATTEMPTS = 3
+
+// Arquiva o jogador e, no mesmo lote, o tira do jogo ativo (confirmação, times, reservas, travas).
+// Devolve o jogo ativo atualizado (ou null), para o painel trocar o que tem salvo.
+export async function archivePlayerInGame(db: D1Database, id: string): Promise<Game | null> {
+  const player = await db.prepare('SELECT id FROM players WHERE id = ?').bind(id).first()
   if (!player) throw new NotFoundError()
-
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const game = await requireActive(db)
-    const rev = game.revision
-    const next = paid ? null : cleanedDraw(game.draw, playerId)
-    // Fase 1: guarda de revisão (e limpeza do sorteio, ao desmarcar).
-    const phase1 = next
-      ? db
-          .prepare(
-            "UPDATE games SET draw_json = ?, revision = revision + 1 WHERE id = ? AND state = 'active' AND revision = ?",
-          )
-          .bind(JSON.stringify(next), game.id, rev)
-      : db
-          .prepare(
-            "UPDATE games SET revision = revision + 1 WHERE id = ? AND state = 'active' AND revision = ?",
-          )
-          .bind(game.id, rev)
-    if ((await phase1.run()).meta.changes !== 1) continue
-
-    // Fase 2: o pagamento só muda se ninguém escreveu entre as fases (revisão ainda rev + 1).
-    const guard = 'EXISTS (SELECT 1 FROM games WHERE id = ? AND revision = ?)'
-    const pay = paid
-      ? db
-          .prepare(`INSERT OR IGNORE INTO game_paid (game_id, player_id) SELECT ?, ? WHERE ${guard}`)
-          .bind(game.id, playerId, game.id, rev + 1)
-      : db
-          .prepare(`DELETE FROM game_paid WHERE game_id = ? AND player_id = ? AND ${guard}`)
-          .bind(game.id, playerId, game.id, rev + 1)
-    const bump = db
-      .prepare('UPDATE games SET revision = revision + 1 WHERE id = ? AND revision = ?')
-      .bind(game.id, rev + 1)
-    const [, bumped] = await db.batch([pay, bump])
-    if (bumped.meta.changes === 1) return publicGame(await requireActive(db))
-  }
-  throw new ValidationError(CHANGED)
-}
-
-function emptiedDraw(d: DrawState | null): DrawState | null {
-  if (!d) return null
-  return { ...d, teams: Array.from({ length: d.teamCount }, () => [] as string[]), reserves: [], locks: {} }
-}
-
-// Marca todos os não arquivados como pagos, ou limpa todos os pagamentos e zera o sorteio.
-// Mesmo protocolo de duas fases de setPaid.
-export async function setAllPaid(db: D1Database, paid: boolean): Promise<Game> {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const game = await requireActive(db)
-    const rev = game.revision
-    const next = paid ? null : emptiedDraw(game.draw)
-    const phase1 = next
-      ? db
-          .prepare(
-            "UPDATE games SET draw_json = ?, revision = revision + 1 WHERE id = ? AND state = 'active' AND revision = ?",
-          )
-          .bind(JSON.stringify(next), game.id, rev)
-      : db
-          .prepare(
-            "UPDATE games SET revision = revision + 1 WHERE id = ? AND state = 'active' AND revision = ?",
-          )
-          .bind(game.id, rev)
-    if ((await phase1.run()).meta.changes !== 1) continue
-
-    const guard = 'EXISTS (SELECT 1 FROM games WHERE id = ? AND revision = ?)'
-    const pay = paid
-      ? db
-          .prepare(
-            `INSERT OR IGNORE INTO game_paid (game_id, player_id) SELECT ?, id FROM players WHERE archived = 0 AND ${guard}`,
-          )
-          .bind(game.id, game.id, rev + 1)
-      : db
-          .prepare(`DELETE FROM game_paid WHERE game_id = ? AND ${guard}`)
-          .bind(game.id, game.id, rev + 1)
-    const bump = db
-      .prepare('UPDATE games SET revision = revision + 1 WHERE id = ? AND revision = ?')
-      .bind(game.id, rev + 1)
-    const [, bumped] = await db.batch([pay, bump])
-    if (bumped.meta.changes === 1) return publicGame(await requireActive(db))
-  }
-  throw new ValidationError(CHANGED)
-}
-
-// Arquiva o jogador e antes o tira do jogo ativo (pagamento, times, reservas, travas).
-export async function archivePlayerInGame(db: D1Database, id: string): Promise<void> {
-  if (await loadActive(db)) {
-    try {
-      await setPaid(db, id, false)
-    } catch (e) {
-      // O jogo pode ter sido finalizado entre a leitura e a escrita: só arquiva.
-      if (!(e instanceof NotFoundError && e.message === NO_ACTIVE)) throw e
+    const game = await loadActive(db)
+    if (!game) {
+      await archivePlayer(db, id)
+      return null
     }
+    const draw = withoutPlayer(game.draw, id)
+    const ok = await batchGuarded(db, [
+      revisionGuard(db, game.id, game.revision),
+      db.prepare('DELETE FROM game_paid WHERE game_id = ? AND player_id = ?').bind(game.id, id),
+      db
+        .prepare('UPDATE games SET draw_json = ?, revision = revision + 1 WHERE id = ?')
+        .bind(draw ? JSON.stringify(draw) : null, game.id),
+      db.prepare('UPDATE players SET archived = 1 WHERE id = ?').bind(id),
+    ])
+    if (ok) return getActiveGame(db)
   }
-  await archivePlayer(db, id)
+  throw new ConflictError()
 }
 
-export async function saveDraw(db: D1Database, state: DrawState): Promise<Game> {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const game = await requireActive(db)
-    const error = validateDrawState(state, new Set(game.paid))
-    if (error) throw new ValidationError(error)
-    const res = await db
-      .prepare(
-        "UPDATE games SET draw_json = ?, team_count = ?, team_size = ?, revision = revision + 1 WHERE id = ? AND state = 'active' AND revision = ?",
-      )
-      .bind(JSON.stringify(state), state.teamCount, state.teamSize, game.id, game.revision)
-      .run()
-    if (res.meta.changes === 1) return publicGame(await requireActive(db))
-  }
-  throw new ValidationError(CHANGED)
-}
-
-// Salva de uma vez o que o painel editou localmente: quem vai jogar e o sorteio. Um único lote (transação).
-export async function saveGameState(db: D1Database, paid: string[], draw: DrawState | null): Promise<Game> {
+/**
+ * Salva de uma vez o que o painel editou localmente: quem vai jogar e o sorteio. Um único lote (transação)
+ * que só vale se o jogo ainda for o mesmo, na mesma revisão, que o painel carregou; senão, ConflictError.
+ */
+export async function saveGameState(
+  db: D1Database,
+  expected: { gameId: string; revision: number },
+  paid: string[],
+  draw: DrawState | null,
+): Promise<Game> {
   const game = await requireActive(db)
+  if (game.id !== expected.gameId || game.revision !== expected.revision) throw new ConflictError()
   const ids = [...new Set(paid)]
   const { results } = await db.prepare('SELECT id FROM players WHERE archived = 0').all<{ id: string }>()
   const known = new Set(results.map((r) => r.id))
@@ -259,11 +201,13 @@ export async function saveGameState(db: D1Database, paid: string[], draw: DrawSt
         .prepare('UPDATE games SET draw_json = ?, team_count = ?, team_size = ?, revision = revision + 1 WHERE id = ?')
         .bind(JSON.stringify(draw), draw.teamCount, draw.teamSize, game.id)
     : db.prepare('UPDATE games SET draw_json = NULL, revision = revision + 1 WHERE id = ?').bind(game.id)
-  await db.batch([
+  const ok = await batchGuarded(db, [
+    revisionGuard(db, game.id, game.revision),
     db.prepare('DELETE FROM game_paid WHERE game_id = ?').bind(game.id),
     ...ids.map((id) => db.prepare('INSERT INTO game_paid (game_id, player_id) VALUES (?, ?)').bind(game.id, id)),
     update,
   ])
+  if (!ok) throw new ConflictError()
   return publicGame(await requireActive(db))
 }
 

@@ -35,6 +35,9 @@ function AdminFrame({ onLoggedOut }: { onLoggedOut: () => void }) {
       else if (e instanceof HttpError && e.status === 404) {
         void reload()
         setSaveError('O jogo mudou. A página foi atualizada.')
+      } else if (e instanceof HttpError && e.status === 409) {
+        void reload()
+        setSaveError('O jogo foi alterado em outro lugar (outra aba ou aparelho). A página foi atualizada; refaça suas alterações.')
       } else setSaveError(e instanceof HttpError && e.serverMessage ? e.serverMessage : 'Não foi possível salvar. Tente de novo.')
     } finally {
       setSaving(false)
@@ -78,6 +81,15 @@ function AdminFrame({ onLoggedOut }: { onLoggedOut: () => void }) {
             </button>
           </p>
         )}
+        {/* Depois de um 404/409 o rascunho é descartado e a barra de salvar some: o aviso fica aqui. */}
+        {data.status === 'ready' && !dirty && saveError && (
+          <p className="w-full m-0 px-3 py-2 rounded-sm bg-gold-tint text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]" role="alert">
+            {saveError}{' '}
+            <button className="btn btn-ghost" type="button" onClick={() => setSaveError(null)}>
+              Ok
+            </button>
+          </p>
+        )}
         {data.status === 'ready' && (
           <>
             {/* display:contents: o aside "Elenco" e a coluna "Times" são filhos diretos do <main>, como no v4. */}
@@ -87,6 +99,7 @@ function AdminFrame({ onLoggedOut }: { onLoggedOut: () => void }) {
                 game={data.game}
                 onPlayersChange={data.setPlayers}
                 onGameChange={data.editGame}
+                onPlayerArchived={data.playerArchived}
                 onUnauthorized={onLoggedOut}
                 externalBusy={saving}
                 footer={

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api, HttpError, UnauthorizedError } from '../api'
 import type { Game, Player } from '../../shared/types'
 import { emptiedDraw, withoutPlayer } from '../lib/drawEdit'
@@ -10,6 +10,8 @@ type Props = {
   onPlayersChange(players: Player[]): void
   /** Edição local das confirmações (e do sorteio, quando alguém sai dele): nada vai ao servidor. */
   onGameChange(game: Game): void
+  /** O servidor arquivou um jogador e devolveu o jogo ativo atualizado (ou null). */
+  onPlayerArchived?(game: Game | null, playerId: string): void
   onUnauthorized: () => void
   /** Rodapé do card (ex.: a configuração "Membro vê as estrelas"). */
   footer?: ReactNode
@@ -101,7 +103,16 @@ function PlayerRow(props: {
   )
 }
 
-export function PlayersPanel({ players, game, onPlayersChange, onGameChange, onUnauthorized, footer, externalBusy = false }: Props) {
+export function PlayersPanel({
+  players,
+  game,
+  onPlayersChange,
+  onGameChange,
+  onPlayerArchived,
+  onUnauthorized,
+  footer,
+  externalBusy = false,
+}: Props) {
   const [name, setName] = useState('')
   const [rating, setRating] = useState(DEFAULT_RATING)
   const [adding, setAdding] = useState(false)
@@ -190,8 +201,9 @@ export function PlayersPanel({ players, game, onPlayersChange, onGameChange, onU
     removing.current.add(p.id)
     setError(null)
     try {
-      await api.archivePlayer(p.id)
+      const { game: updated } = await api.archivePlayer(p.id)
       applyPlayers(latest.current.filter((x) => x.id !== p.id))
+      onPlayerArchived?.(updated, p.id)
     } catch (err) {
       fail(err, 'Não foi possível remover o jogador. Tente de novo.', { who: p.name })
     } finally {

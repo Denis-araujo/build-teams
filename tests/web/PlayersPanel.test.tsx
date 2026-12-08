@@ -15,7 +15,7 @@ function respond(status: number, body?: unknown) {
 
 const ANA: Player = { id: 'p1', name: 'Ana', rating: 4, archived: false }
 const BIA: Player = { id: 'p2', name: 'Bia', rating: 2.5, archived: false }
-const GAME: Game = { id: 'g1', date: '2026-10-24', time: '19:00', paid: [], draw: null }
+const GAME: Game = { id: 'g1', date: '2026-10-24', time: '19:00', revision: 0, paid: [], draw: null }
 
 function setup(routes: Routes) {
   const fetchMock = vi.fn(async (path: string, init: RequestInit = {}) => {
@@ -53,7 +53,6 @@ const body = (c: unknown[]) => (c[1] as RequestInit).body
 // O número do contador vai em <strong> (markup do v4): casa pelo texto do span inteiro.
 const counterEl = (text: string) => (_: string, el: Element | null) => el?.tagName === 'SPAN' && el.textContent === text
 const counter = (text: string) => screen.getByText(counterEl(text))
-const counterAsync = (text: string) => screen.findByText(counterEl(text))
 const pagou = (name: string) => screen.findByLabelText(`Pagou: ${name}`) as Promise<HTMLInputElement>
 
 beforeEach(() => {
@@ -166,7 +165,7 @@ describe('lista', () => {
   })
 
   it('remover pede confirmação e faz DELETE', async () => {
-    const f = setup(authed({ 'DELETE /api/admin/players/p1': { status: 204 } }))
+    const f = setup(authed({ 'DELETE /api/admin/players/p1': { status: 200, body: { game: null } } }))
     await pagou('Ana')
     fireEvent.click(screen.getByRole('button', { name: 'Remover Ana' }))
     await waitFor(() => expect(screen.queryByLabelText('Pagou: Ana')).toBeNull())
@@ -320,7 +319,7 @@ describe('casos extras', () => {
     fireEvent.click(btn)
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(calls(f, 'DELETE /api/admin/players/p1')).toHaveLength(1)
-    d.resolve({ status: 204 })
+    d.resolve({ status: 200, body: { game: null } })
     await waitFor(() => expect(screen.queryByLabelText('Pagou: Ana')).toBeNull())
   })
 

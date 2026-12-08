@@ -101,12 +101,15 @@ npx wrangler pages deploy dist --project-name montar-times --branch main
 
 ## Deploy automático (GitHub Actions)
 
-O workflow `.github/workflows/deploy.yml` roda a cada push na `main`: testes, build e `wrangler pages deploy` no projeto `montar-times`. Ele não aplica migrations; se uma mudança alterar o schema, rode antes o passo 3 (`d1 migrations apply ... --remote`).
+O workflow `.github/workflows/deploy.yml` tem dois jobs:
+
+- **check** (em todo pull request e em todo push na `main`): lint (`npm run lint`), testes e build.
+- **deploy** (só em push na `main`, depois do check): aplica as migrations pendentes no D1 de produção (`d1 migrations apply montar-times --remote`; as já aplicadas são puladas) e então roda `wrangler pages deploy` no projeto `montar-times`.
 
 Configuração única, em GitHub > Settings > Secrets and variables > Actions:
 
 - `CLOUDFLARE_ACCOUNT_ID`: o id da conta (painel Cloudflare, barra lateral da página inicial, ou `npx wrangler whoami`).
-- `CLOUDFLARE_API_TOKEN`: crie em Cloudflare > My Profile > API Tokens > Create Token, com a permissão **Account > Cloudflare Pages > Edit**.
+- `CLOUDFLARE_API_TOKEN`: crie em Cloudflare > My Profile > API Tokens > Create Token, com as permissões **Account > Cloudflare Pages > Edit** e **Account > D1 > Edit** (a segunda é para o passo das migrations).
 
 Os segredos do site (`ADMIN_PASSWORD`, `SESSION_SECRET`) continuam no Cloudflare (passo 7) e não passam pelo GitHub.
 

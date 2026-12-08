@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createTestDb } from '../helpers/testDb'
 import { archivePlayer, createPlayer } from '../../src/server/players'
-import { createGame, getActiveGame, saveDraw, setPaid } from '../../src/server/games'
+import { createGame, getActiveGame } from '../../src/server/games'
+import { pay, setDraw } from '../helpers/gameState'
 import { finalizeIfExpired } from '../../src/server/finalize'
 
 const created = new Date('2026-10-19T15:00:00Z')
@@ -24,10 +25,10 @@ async function setup(withDraw = true) {
   const b = await createPlayer(db, { name: 'Bia', rating: 4 })
   const c = await createPlayer(db, { name: 'Cris', rating: 2 })
   await createGame(db, '2026-10-19', created)
-  await setPaid(db, a.id, true)
-  await setPaid(db, b.id, true)
+  await pay(db, a.id)
+  await pay(db, b.id)
   if (withDraw) {
-    await saveDraw(db, { teamCount: 2, teamSize: 1, teams: [[a.id], [b.id]], reserves: [], locks: {} })
+    await setDraw(db, { teamCount: 2, teamSize: 1, teams: [[a.id], [b.id]], reserves: [], locks: {} })
   }
   return { db, a, b, c }
 }
@@ -116,7 +117,7 @@ describe('finalizeIfExpired', () => {
     const first = await finalizeIfExpired(db, expired)
     expect([first, await late].filter(Boolean)).toHaveLength(1)
     const next = await createGame(db, '2026-10-25', expired)
-    await setPaid(db, a.id, true)
+    await pay(db, a.id)
     expect(await finalizeIfExpired(db, expired)).toBe(false)
     expect(await getActiveGame(db)).toMatchObject({ id: next.id, paid: [a.id] })
     expect(await historyRows(db)).toHaveLength(1)

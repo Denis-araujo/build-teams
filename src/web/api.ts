@@ -68,14 +68,12 @@ export const api = {
   updateGameDate: (date: string, time: string) =>
     request<Game>('/api/admin/game', { method: 'PATCH', body: JSON.stringify({ date, time }) }),
   deleteGame: () => request<void>('/api/admin/game', { method: 'DELETE' }),
-  getSettings: () => request<Settings>('/api/admin/settings'),
   setMemberSeesStars: (memberSeesStars: boolean) =>
     request<Settings>('/api/admin/settings', {
       method: 'PATCH',
       body: JSON.stringify({ memberSeesStars }),
     }),
 
-  getPlayers: () => request<Player[]>('/api/admin/players'),
   createPlayer: (p: { name: string; rating: number }) =>
     request<Player>('/api/admin/players', { method: 'POST', body: JSON.stringify(p) }),
   updatePlayer: (id: string, patch: { name?: string; rating?: number }) =>
@@ -83,9 +81,16 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(patch),
     }),
+  /** Arquiva o jogador; o servidor devolve o jogo ativo já sem ele (ou null). */
   archivePlayer: (id: string) =>
-    request<void>(`/api/admin/players/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  /** Salva de uma vez as confirmações e o sorteio editados na tela. */
-  saveGameState: (paid: string[], draw: DrawState | null) =>
-    request<Game>('/api/admin/game/state', { method: 'PUT', body: JSON.stringify({ paid, draw }) }),
+    request<{ game: Game | null }>(`/api/admin/players/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /**
+   * Salva de uma vez as confirmações e o sorteio editados na tela. `base` é o jogo salvo sobre o qual o
+   * rascunho foi feito: se ele mudou no servidor (outra aba, finalização), a resposta é 409.
+   */
+  saveGameState: (base: { id: string; revision: number }, paid: string[], draw: DrawState | null) =>
+    request<Game>('/api/admin/game/state', {
+      method: 'PUT',
+      body: JSON.stringify({ gameId: base.id, revision: base.revision, paid, draw }),
+    }),
 }

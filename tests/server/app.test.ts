@@ -29,13 +29,17 @@ function setup(over: Record<string, unknown> = {}) {
     const res = await login()
     return (res.headers.get('Set-Cookie') ?? '').split(';')[0]!
   }
-  return { env, call, send, login, session, setNow, app }
+  /** PUT /admin/game/state na revisão atual do jogo ativo (como o painel faz). */
+  const saveState = async (cookie: string, body: Record<string, unknown>) => {
+    const g = (await (await send('GET', '/admin/game', undefined, cookie)).json()) as { id: string; revision: number } | null
+    return send('PUT', '/admin/game/state', { gameId: g?.id ?? 'x', revision: g?.revision ?? 0, ...body }, cookie)
+  }
+  return { env, call, send, login, session, saveState, setNow, app }
 }
 
 const ADMIN_ROUTES: [string, string][] = [
   ['POST', '/admin/logout'],
   ['GET', '/admin/me'],
-  ['GET', '/admin/players'],
   ['POST', '/admin/players'],
   ['PATCH', '/admin/players/x'],
   ['DELETE', '/admin/players/x'],
@@ -43,14 +47,9 @@ const ADMIN_ROUTES: [string, string][] = [
   ['POST', '/admin/game'],
   ['PATCH', '/admin/game'],
   ['DELETE', '/admin/game'],
-  ['PUT', '/admin/game/paid'],
-  ['PUT', '/admin/game/paid-all'],
-  ['PUT', '/admin/game/draw'],
   ['PUT', '/admin/game/state'],
   ['GET', '/admin/bootstrap'],
-  ['GET', '/admin/settings'],
   ['PATCH', '/admin/settings'],
-  ['GET', '/admin/history'],
 ]
 
 describe('auth', () => {
@@ -133,6 +132,17 @@ describe('auth', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('Set-Cookie')).toContain('Max-Age=0')
   })
+
+  it('logout derruba as sessões de todos os aparelhos', async () => {
+    const { send, session } = setup()
+    const celular = await session()
+    const computador = await session()
+    expect((await send('GET', '/admin/me', undefined, computador)).status).toBe(200)
+    await send('POST', '/admin/logout', undefined, celular)
+    expect((await send('GET', '/admin/me', undefined, celular)).status).toBe(401)
+    expect((await send('GET', '/admin/me', undefined, computador)).status).toBe(401)
+    expect((await send('GET', '/admin/me', undefined, await session())).status).toBe(200)
+  })
 })
 
 describe('transporte', () => {
@@ -190,7 +200,7 @@ describe('jogadores e jogo', () => {
   })
 
   it('fluxo completo e leitura pública dos times', async () => {
-    const { send, call, session } = setup()
+    const { send, call, session, saveState } = setup()
     const cookie = await session()
     const ids: string[] = []
     for (const [name, rating] of [['Ana', 4], ['Bia', 3], ['Caio', 5]] as const) {
@@ -198,7 +208,8 @@ describe('jogadores e jogo', () => {
       expect(res.status).toBe(201)
       ids.push(((await res.json()) as { id: string }).id)
     }
-    expect(((await (await send('GET', '/admin/players', undefined, cookie)).json()) as unknown[]).length).toBe(3)
+    const boot = (await (await send('GET', '/admin/bootstrap', undefined, cookie)).json()) as { players: unknown[] }
+    expect(boot.players).toHaveLength(3)
 
     expect((await send('GET', '/admin/game', undefined, cookie).then((r) => r.json()))).toBeNull()
     const created = await send('POST', '/admin/game', { date: TODAY }, cookie)
@@ -206,9 +217,6 @@ describe('jogadores e jogo', () => {
     expect(((await created.json()) as { date: string }).date).toBe(TODAY)
     expect((await send('PATCH', '/admin/game', { date: '2026-10-21' }, cookie)).status).toBe(200)
 
-    for (const id of ids) {
-      expect((await send('PUT', '/admin/game/paid', { playerId: id, paid: true }, cookie)).status).toBe(200)
-    }
     const draw = {
       teamCount: 2,
       teamSize: 2,
@@ -216,7 +224,7 @@ describe('jogadores e jogo', () => {
       reserves: [],
       locks: {},
     }
-    const put = await send('PUT', '/admin/game/draw', draw, cookie)
+    const put = await saveState(cookie, { paid: ids, draw })
     expect(put.status).toBe(200)
 
     const pub = await call('/game')
@@ -228,17 +236,15 @@ describe('jogadores e jogo', () => {
     expect(await (await call('/game')).text()).toBe('null')
   })
 
-  it('PUT draw com jogador não pago -> 400', async () => {
-    const { send, session } = setup()
+  it('PUT state com sorteio que tem jogador não confirmado -> 400', async () => {
+    const { send, session, saveState } = setup()
     const cookie = await session()
     const p = (await (await send('POST', '/admin/players', { name: 'Ana', rating: 3 }, cookie)).json()) as { id: string }
     await send('POST', '/admin/game', { date: TODAY }, cookie)
-    const res = await send(
-      'PUT',
-      '/admin/game/draw',
-      { teamCount: 2, teamSize: 2, teams: [[p.id], []], reserves: [], locks: {} },
-      cookie,
-    )
+    const res = await saveState(cookie, {
+      paid: [],
+      draw: { teamCount: 2, teamSize: 2, teams: [[p.id], []], reserves: [], locks: {} },
+    })
     expect(res.status).toBe(400)
   })
 
@@ -249,13 +255,12 @@ describe('jogadores e jogo', () => {
     { teamCount: 2, teamSize: 2, teams: [[1]], reserves: [], locks: {} },
     { teamCount: 2, teamSize: 2, teams: [[]], reserves: 'a', locks: {} },
     { teamCount: 2, teamSize: 2, teams: [[]], reserves: [], locks: { a: 1.5 } },
-    null,
     [],
-  ])('PUT draw com forma inválida -> 400 (%#)', async (bad) => {
-    const { send, session } = setup()
+  ])('PUT state com sorteio de forma inválida -> 400 (%#)', async (bad) => {
+    const { send, session, saveState } = setup()
     const cookie = await session()
     await send('POST', '/admin/game', { date: TODAY }, cookie)
-    const res = await send('PUT', '/admin/game/draw', bad, cookie)
+    const res = await saveState(cookie, { paid: [], draw: bad })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'Corpo inválido' })
   })
@@ -264,33 +269,30 @@ describe('jogadores e jogo', () => {
     const { send, session } = setup()
     const cookie = await session()
     expect((await send('POST', '/admin/game', { date: 5 }, cookie)).status).toBe(400)
-    expect((await send('PUT', '/admin/game/paid', { playerId: 1, paid: true }, cookie)).status).toBe(400)
-    expect((await send('PUT', '/admin/game/paid', { playerId: 'a', paid: 'yes' }, cookie)).status).toBe(400)
+    const state = { paid: [], draw: null }
+    expect((await send('PUT', '/admin/game/state', { ...state, gameId: 1, revision: 0 }, cookie)).status).toBe(400)
+    expect((await send('PUT', '/admin/game/state', { ...state, gameId: 'a', revision: '0' }, cookie)).status).toBe(400)
+    expect((await send('PUT', '/admin/game/state', { ...state, gameId: 'a', revision: 1.5 }, cookie)).status).toBe(400)
     expect((await send('PATCH', '/admin/settings', { memberSeesStars: 'true' }, cookie)).status).toBe(400)
     expect((await send('POST', '/admin/login', { password: 1 })).status).toBe(400)
   })
 })
 
-describe('configurações e histórico', () => {
-  it('PATCH e GET settings, e estrelas ocultas não vazam rating', async () => {
+describe('configurações', () => {
+  const settingsOf = async (send: ReturnType<typeof setup>['send'], cookie: string) =>
+    ((await (await send('GET', '/admin/bootstrap', undefined, cookie)).json()) as { settings: unknown }).settings
+
+  it('PATCH settings, e estrelas ocultas não vazam rating', async () => {
     const { send, call, session } = setup()
     const cookie = await session()
-    expect(await (await send('GET', '/admin/settings', undefined, cookie)).json()).toEqual({ memberSeesStars: false })
+    expect(await settingsOf(send, cookie)).toEqual({ memberSeesStars: false })
     await send('POST', '/admin/players', { name: 'Ana', rating: 4 }, cookie)
     await send('POST', '/admin/game', { date: TODAY }, cookie)
     expect(await (await call('/game')).text()).not.toContain('"rating"')
 
     expect((await send('PATCH', '/admin/settings', { memberSeesStars: true }, cookie)).status).toBe(200)
-    expect(await (await send('GET', '/admin/settings', undefined, cookie)).json()).toEqual({ memberSeesStars: true })
+    expect(await settingsOf(send, cookie)).toEqual({ memberSeesStars: true })
     expect(await (await call('/game')).text()).toContain('"rating"')
-  })
-
-  it('history: 401 sem cookie e 200 com', async () => {
-    const { send, session } = setup()
-    expect((await send('GET', '/admin/history')).status).toBe(401)
-    const res = await send('GET', '/admin/history', undefined, await session())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual([])
   })
 })
 
@@ -298,7 +300,7 @@ const AFTER_END = new Date('2026-10-20T03:00:00Z')
 const historyCount = async (db: D1Database) =>
   (await db.prepare('SELECT COUNT(*) AS n FROM history').first<{ n: number }>())!.n
 
-describe('finalização em qualquer requisição', () => {
+describe('finalização', () => {
   async function withGame() {
     const s = setup()
     const cookie = await s.session()
@@ -312,43 +314,37 @@ describe('finalização em qualquer requisição', () => {
     expect(await historyCount(env.DB)).toBe(0)
   })
 
-  it('depois do fim, POST /admin/game cria novo jogo e o histórico lista o antigo', async () => {
-    const { send, cookie, setNow } = await withGame()
+  it('depois do fim, POST /admin/game cria novo jogo e o antigo vai para o histórico', async () => {
+    const { send, cookie, setNow, env } = await withGame()
     setNow(AFTER_END)
     expect((await send('POST', '/admin/game', { date: '2026-10-25' }, cookie)).status).toBe(201)
-    const hist = (await (await send('GET', '/admin/history', undefined, cookie)).json()) as { gameDate: string }[]
-    expect(hist.map((h) => h.gameDate)).toEqual([TODAY])
+    const row = await env.DB.prepare('SELECT game_date FROM history').first<{ game_date: string }>()
+    expect(row?.game_date).toBe(TODAY)
   })
 
-  it('PUT paid-all: valida corpo, marca/limpa e 404 sem jogo', async () => {
-    const { send, session } = setup()
-    const cookie = await session()
-    await send('POST', '/admin/players', { name: 'Ana', rating: 0.5 }, cookie)
-    expect((await send('PUT', '/admin/game/paid-all', { paid: true }, cookie)).status).toBe(404)
-    await send('POST', '/admin/game', { date: TODAY }, cookie)
-    expect((await send('PUT', '/admin/game/paid-all', { paid: 'x' }, cookie)).status).toBe(400)
-    expect((await send('PUT', '/admin/game/paid-all', undefined, cookie)).status).toBe(400)
-    const on = await send('PUT', '/admin/game/paid-all', { paid: true }, cookie)
-    expect(on.status).toBe(200)
-    expect(((await on.json()) as { paid: string[] }).paid).toHaveLength(1)
-    const off = await send('PUT', '/admin/game/paid-all', { paid: false }, cookie)
-    expect(off.status).toBe(200)
-    expect(((await off.json()) as { paid: string[] }).paid).toEqual([])
-  })
-
-  it('depois do fim, GET /admin/game -> null e PUT paid -> 404', async () => {
+  it('depois do fim, salvar um rascunho do jogo antigo -> 404', async () => {
     const { send, cookie, setNow } = await withGame()
     const p = (await (await send('POST', '/admin/players', { name: 'Ana', rating: 3 }, cookie)).json()) as { id: string }
+    const g = (await (await send('GET', '/admin/game', undefined, cookie)).json()) as { id: string; revision: number }
     setNow(AFTER_END)
+    const body = { gameId: g.id, revision: g.revision, paid: [p.id], draw: null }
+    expect((await send('PUT', '/admin/game/state', body, cookie)).status).toBe(404)
     expect(await (await send('GET', '/admin/game', undefined, cookie)).json()).toBeNull()
-    expect((await send('PUT', '/admin/game/paid', { playerId: p.id, paid: true }, cookie)).status).toBe(404)
   })
 
-  it('requisição sem cookie (401) também finaliza', async () => {
-    const { send, setNow, env } = await withGame()
+  it('a página pública (sem login) também finaliza', async () => {
+    const { call, setNow, env } = await withGame()
     setNow(AFTER_END)
-    expect((await send('GET', '/admin/me')).status).toBe(401)
+    expect(await (await call('/game')).text()).toBe('null')
     expect(await historyCount(env.DB)).toBe(1)
+  })
+
+  it('rotas que não tocam o jogo não finalizam', async () => {
+    const { send, cookie, setNow, env } = await withGame()
+    setNow(AFTER_END)
+    expect((await send('GET', '/admin/me', undefined, cookie)).status).toBe(200)
+    expect((await send('GET', '/admin/me')).status).toBe(401)
+    expect(await historyCount(env.DB)).toBe(0)
   })
 })
 
@@ -367,8 +363,9 @@ describe('robustez', () => {
   })
 
   it('draw acima dos limites -> 400', async () => {
-    const { send, session } = setup()
+    const { send, session, saveState } = setup()
     const cookie = await session()
+    await send('POST', '/admin/game', { date: TODAY }, cookie)
     const base = { teamCount: 2, teamSize: 2, teams: [[]], reserves: [], locks: {} }
     const locks = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`k${i}`, 1]))
     for (const body of [
@@ -377,7 +374,7 @@ describe('robustez', () => {
       { ...base, teams: [Array.from({ length: 101 }, (_, i) => `p${i}`)] },
       { ...base, reserves: Array.from({ length: 101 }, (_, i) => `p${i}`) },
     ]) {
-      const res = await send('PUT', '/admin/game/draw', body, cookie)
+      const res = await saveState(cookie, { paid: [], draw: body })
       expect(res.status).toBe(400)
       expect(await res.json()).toEqual({ error: 'Corpo inválido' })
     }
@@ -473,7 +470,7 @@ describe('estado do jogo e bootstrap', () => {
   })
 
   it('PUT /admin/game/state salva confirmações e sorteio juntos', async () => {
-    const { send, session, call } = setup()
+    const { send, session, call, saveState } = setup()
     const cookie = await session()
     const ids: string[] = []
     for (const name of ['Ana', 'Bia']) {
@@ -481,7 +478,7 @@ describe('estado do jogo e bootstrap', () => {
     }
     await send('POST', '/admin/game', { date: TODAY }, cookie)
     const draw = { teamCount: 2, teamSize: 1, teams: [[ids[0]!], [ids[1]!]], reserves: [], locks: {} }
-    const res = await send('PUT', '/admin/game/state', { paid: ids, draw }, cookie)
+    const res = await saveState(cookie, { paid: ids, draw })
     expect(res.status).toBe(200)
     expect(((await res.json()) as { paid: string[] }).paid.sort()).toEqual([...ids].sort())
     const pub = (await (await call('/game')).json()) as { teams: string[][] }
@@ -489,13 +486,40 @@ describe('estado do jogo e bootstrap', () => {
   })
 
   it('valida o corpo: 400 e 404', async () => {
-    const { send, session } = setup()
+    const { send, session, saveState } = setup()
     const cookie = await session()
-    expect((await send('PUT', '/admin/game/state', { paid: [], draw: null }, cookie)).status).toBe(404)
+    expect((await saveState(cookie, { paid: [], draw: null })).status).toBe(404)
     await send('POST', '/admin/game', { date: TODAY }, cookie)
-    expect((await send('PUT', '/admin/game/state', { paid: 'x', draw: null }, cookie)).status).toBe(400)
-    expect((await send('PUT', '/admin/game/state', { paid: [] }, cookie)).status).toBe(400)
-    expect((await send('PUT', '/admin/game/state', { paid: ['nope'], draw: null }, cookie)).status).toBe(400)
-    expect((await send('PUT', '/admin/game/state', { paid: [], draw: null }, cookie)).status).toBe(200)
+    expect((await saveState(cookie, { paid: 'x', draw: null })).status).toBe(400)
+    expect((await saveState(cookie, { paid: [] })).status).toBe(400)
+    expect((await saveState(cookie, { paid: ['nope'], draw: null })).status).toBe(400)
+    expect((await send('PUT', '/admin/game/state', { paid: [], draw: null }, cookie)).status).toBe(400)
+    expect((await saveState(cookie, { paid: [], draw: null })).status).toBe(200)
+  })
+
+  it('revisão antiga -> 409 e nada muda', async () => {
+    const { send, session, saveState } = setup()
+    const cookie = await session()
+    const p = (await (await send('POST', '/admin/players', { name: 'Ana', rating: 3 }, cookie)).json()) as { id: string }
+    const g = (await (await send('POST', '/admin/game', { date: TODAY }, cookie)).json()) as { id: string; revision: number }
+    expect((await saveState(cookie, { paid: [p.id], draw: null })).status).toBe(200)
+    const stale = await send('PUT', '/admin/game/state', { gameId: g.id, revision: g.revision, paid: [], draw: null }, cookie)
+    expect(stale.status).toBe(409)
+    const now = (await (await send('GET', '/admin/game', undefined, cookie)).json()) as { paid: string[] }
+    expect(now.paid).toEqual([p.id])
+  })
+
+  it('DELETE /admin/players/:id devolve o jogo ativo já sem o jogador', async () => {
+    const { send, session, saveState } = setup()
+    const cookie = await session()
+    const p = (await (await send('POST', '/admin/players', { name: 'Ana', rating: 3 }, cookie)).json()) as { id: string }
+    const empty = await send('DELETE', `/admin/players/${p.id}`, undefined, cookie)
+    expect(await empty.json()).toEqual({ game: null })
+    const q = (await (await send('POST', '/admin/players', { name: 'Bia', rating: 3 }, cookie)).json()) as { id: string }
+    await send('POST', '/admin/game', { date: TODAY }, cookie)
+    await saveState(cookie, { paid: [q.id], draw: null })
+    const res = await send('DELETE', `/admin/players/${q.id}`, undefined, cookie)
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { game: { paid: string[] } }).game.paid).toEqual([])
   })
 })
