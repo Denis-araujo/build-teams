@@ -1,94 +1,126 @@
 import type { ReactNode, Ref } from 'react'
-import { formatGameWeekday, gameDateParts, relativeDay } from '../format'
+import { formatGameWeekday, relativeDay } from '../format'
 import { Icon } from './icons'
 
 type Props = {
   /** Jogo ativo; null = estado vazio. */
   game: { date: string; time: string } | null
-  /** Ações do administrador; o Membro não passa nada (cartão somente leitura). */
+  /** Ações do administrador; o Membro não passa nada (somente leitura). */
   actions?: { onEdit: () => void; onDelete: () => void }
-  /** Substitui o corpo (confirmação de exclusão ou formulário de edição). */
+  /** Substitui o título (confirmação de exclusão ou formulário de edição). */
   children?: ReactNode
-  /** Raiz do cartão, usada pelo GameBar para devolver o foco. */
-  rootRef?: Ref<HTMLElement>
+  /** Raiz do bloco, usada pelo GameBar para devolver o foco. */
+  rootRef?: Ref<HTMLDivElement>
 }
 
-const ROW = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-3'
+const EYEBROW = 'text-[12px] font-medium tracking-[0.08em] text-faint uppercase'
+export const HERO_TITLE = 'm-0 text-[clamp(32px,5vw,50px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance'
 
-/** Cartão do jogo do v4 (brief 3.1d): visualização, vazio e, via children, confirmar/editar. */
+/** Título da página no v6: o próximo jogo em letra grande, com a hora e as ações logo abaixo. */
 export function GameCard({ game, actions, children, rootRef }: Props) {
   const rel = game ? relativeDay(game.date, new Date()) : null
-  const parts = game ? gameDateParts(game.date) : null
   return (
-    <section ref={rootRef} aria-label="Jogo" className="rounded-lg bg-surface px-[18px] py-4 shadow-sm">
+    <div ref={rootRef} className="flex min-w-0 flex-col gap-3">
       {children ??
-        (game && parts && rel ? (
-          <div className={ROW}>
-            <div className="flex min-w-0 items-center gap-[14px]">
-              <div
-                aria-hidden="true"
-                className="flex size-12 flex-none flex-col items-center justify-center rounded-md bg-navy leading-none text-navy-ink"
+        (game && rel ? (
+          <>
+            <div className="flex items-center gap-[10px]">
+              <span className={EYEBROW}>Próximo jogo</span>
+              <span
+                className={`inline-flex h-[22px] items-center rounded-full px-[10px] text-[12px] font-medium ${
+                  rel === 'Já aconteceu'
+                    ? 'bg-line text-muted'
+                    : 'bg-acc-tint text-acc-ink shadow-[inset_0_0_0_1px_var(--acc-line)]'
+                }`}
               >
-                <span className="text-[10px] tracking-[0.08em] text-gold uppercase">{parts.month}</span>
-                <span className="mt-[3px] text-[20px] font-medium tabular-nums">{parts.day}</span>
-              </div>
-              <div className="flex min-w-0 flex-col gap-[3px]">
-                <div className="flex items-center gap-2">
-                  <span className="text-[12px] tracking-[0.06em] text-neutral-500 uppercase">Próximo jogo</span>
-                  <span
-                    className={`rounded-full px-2 py-[2px] text-[11px] font-medium ${
-                      rel === 'Já aconteceu'
-                        ? 'bg-bg text-neutral-400'
-                        : 'bg-gold-tint text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]'
-                    }`}
-                  >
-                    {rel}
-                  </span>
-                </div>
-                <span className="text-[18px] font-medium tracking-[-0.01em]">
-                  {formatGameWeekday(game.date)} <span className="font-normal text-neutral-400">às</span> {game.time}
-                </span>
-              </div>
+                {rel}
+              </span>
             </div>
-            {actions && (
-              <div className="flex gap-[6px]">
-                <button className="btn btn-ghost gap-[6px]" type="button" data-focus="edit" onClick={actions.onEdit}>
-                  <Icon name="pencil" size={14} />
-                  Alterar
-                </button>
-                <button className="btn btn-ghost gap-[6px]" type="button" data-focus="delete" onClick={actions.onDelete}>
-                  <Icon name="trash" size={14} />
-                  Excluir
-                </button>
-              </div>
-            )}
-          </div>
+            <h1 className={HERO_TITLE}>{formatGameWeekday(game.date)}</h1>
+            <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 text-[15px] text-muted">
+              <span className="flex items-center gap-[7px]">
+                <Icon name="clock" size={16} />
+                <span className="sr-only">às</span>
+                <span className="font-medium text-text tabular-nums">{game.time}</span>
+              </span>
+              {actions && (
+                <span className="flex gap-0.5">
+                  <button className="btn btn-ghost px-2 py-1 text-[13px] text-acc-ink" type="button" data-focus="edit" onClick={actions.onEdit}>
+                    Alterar data
+                  </button>
+                  <button className="btn btn-ghost px-2 py-1 text-[13px] text-muted" type="button" data-focus="delete" onClick={actions.onDelete}>
+                    Excluir
+                  </button>
+                </span>
+              )}
+            </div>
+          </>
         ) : (
-          <div className={ROW}>
-            <div className="flex items-center gap-[14px]">
-              <div
-                aria-hidden="true"
-                className="flex size-12 flex-none items-center justify-center rounded-md border border-dashed border-neutral-700 text-neutral-500"
-              >
-                <Icon name="calendar" size={20} />
-              </div>
-              <div className="flex flex-col gap-[3px]">
-                <span className="text-[15px] font-medium">Nenhum jogo marcado</span>
-                <span className="text-[13px] text-neutral-400">
-                  {actions
-                    ? 'Defina o dia e a hora para avisar o grupo.'
-                    : 'O organizador ainda não definiu o dia e a hora.'}
-                </span>
-              </div>
+          <>
+            <span className={EYEBROW}>Próximo jogo</span>
+            <h1 className={`${HERO_TITLE} text-faint`}>Sem data marcada</h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-[10px]">
+              <span className="text-[15px] text-muted">
+                {actions ? 'Defina o dia e a hora para avisar o grupo.' : 'O organizador ainda não definiu o dia e a hora.'}
+              </span>
+              {actions && (
+                <button className="btn btn-primary h-[34px] px-[14px]" type="button" data-focus="mark" onClick={actions.onEdit}>
+                  <Icon name="plus" size={13} />
+                  Marcar jogo
+                </button>
+              )}
             </div>
-            {actions && (
-              <button className="btn btn-primary gap-[6px]" type="button" data-focus="mark" onClick={actions.onEdit}>
-                <Icon name="plus" size={14} />
-                Marcar jogo
-              </button>
-            )}
-          </div>
+          </>
         ))}
+    </div>
+  )
+}
+
+export type HeroStat = { label: string; value: string; unit?: string }
+
+/** Quadro de números à direita do título (v6): em quadra, no banco e formato. */
+export function HeroStats({ stats }: { stats: HeroStat[] }) {
+  return (
+    <dl className="m-0 flex max-w-full flex-none overflow-hidden rounded-xl bg-surface shadow-sm">
+      {stats.map((s) => (
+        <div key={s.label} className="flex min-w-[96px] flex-col-reverse gap-0.5 px-[22px] py-4 shadow-[-1px_0_0_var(--line)]">
+          <dd className="m-0 text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] whitespace-nowrap tabular-nums">
+            {s.value}
+            {s.unit && <span className="text-[14px] font-medium tracking-normal text-faint">{s.unit}</span>}
+          </dd>
+          <dt className="text-[12px] whitespace-nowrap text-faint">{s.label}</dt>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Faixa de topo: título do jogo à esquerda, números à direita. */
+export function GameHero({ children, stats }: { children: ReactNode; stats: HeroStat[] }) {
+  return (
+    <section aria-label="Jogo" className="flex flex-wrap items-end justify-between gap-x-12 gap-y-[28px]">
+      <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-3">{children}</div>
+      <HeroStats stats={stats} />
     </section>
   )
+}
+
+/** Números do topo: com times, quem está em quadra e no banco; sem, quantos foram convocados. */
+export function heroStats(opts: {
+  hasTeams: boolean
+  playing: number
+  bench: number
+  convoked: number
+  total: number
+  /** Sem formato conhecido (o Membro pode não recebê-lo), o número "Formato" sai. */
+  teamCount?: number
+  teamSize?: number
+}): HeroStat[] {
+  const format =
+    opts.teamCount !== undefined && opts.teamSize !== undefined
+      ? [{ label: 'Formato', value: `${opts.teamCount}×${opts.teamSize}` }]
+      : []
+  return opts.hasTeams
+    ? [{ label: 'Em quadra', value: String(opts.playing) }, { label: 'No banco', value: String(opts.bench) }, ...format]
+    : [{ label: 'Convocados', value: String(opts.convoked), unit: ` /${opts.total}` }, ...format]
 }

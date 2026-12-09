@@ -56,7 +56,7 @@ const sent = (f: ReturnType<typeof vi.fn>) => (f.mock.calls.at(-1)![0] as Game).
 const row = (name: string) => screen.getByText(name).closest('li') as HTMLElement
 const card = (letter: string) => screen.getByRole('heading', { name: `Time ${letter}` }).closest('section') as HTMLElement
 const dt = () => ({ setData: vi.fn(), getData: vi.fn(), effectAllowed: '', dropEffect: '' })
-const reserves = () => screen.getByRole('region', { name: 'Reservas' })
+const reserves = () => screen.getByRole('region', { name: 'Banco' })
 
 function drag(name: string) {
   const data = dt()
@@ -83,7 +83,7 @@ describe('arrastar e soltar', () => {
     fireEvent.drop(card('A'), { dataTransfer: data })
     expect(onGameChange).not.toHaveBeenCalled()
     expect(screen.getByRole('alert').textContent).toBe(
-      'Time A está cheio (2 jogadores). Troque com alguém ou mova alguém para as reservas.',
+      'Time A está cheio (2 jogadores). Troque com alguém ou mova alguém para o banco.',
     )
   })
 
@@ -138,20 +138,20 @@ describe('arrastar e soltar', () => {
 
   it('sem reservas, a barra aparece como alvo durante o arrasto', () => {
     setup(GAME(DRAW({ reserves: [] })))
-    expect(screen.queryByText('Solte aqui para mandar às reservas')).toBeNull()
+    expect(screen.queryByText('Solte aqui para mandar ao banco')).toBeNull()
     const data = drag('Ana')
-    expect(screen.getByText('Solte aqui para mandar às reservas')).toBeTruthy()
+    expect(screen.getByText('Solte aqui para mandar ao banco')).toBeTruthy()
     fireEvent.dragEnd(row('Ana'), { dataTransfer: data })
-    expect(screen.queryByText('Solte aqui para mandar às reservas')).toBeNull()
+    expect(screen.queryByText('Solte aqui para mandar ao banco')).toBeNull()
   })
 
   it('destaca o time sob o arrasto e limpa ao terminar', () => {
     setup(GAME(DRAW()))
     const data = drag('Ana')
     fireEvent.dragOver(card('B'), { dataTransfer: data })
-    expect(card('B').style.boxShadow).toContain('var(--color-accent)')
+    expect(card('B').dataset.over).toBe('true')
     fireEvent.dragEnd(row('Ana'), { dataTransfer: data })
-    expect(card('B').style.boxShadow).toBe('')
+    expect(card('B').dataset.over).toBeUndefined()
   })
 
   it('a trava acompanha o jogador', async () => {
@@ -211,14 +211,14 @@ describe('Mover para (teclado e toque)', () => {
     expect(sent(onGameChange).teams).toEqual([['b'], ['c', 'a']])
   })
 
-  it('Reservas manda para as reservas; reserva pode ir para um time', async () => {
+  it('Banco manda para o banco; reserva pode ir para um time', async () => {
     const { onGameChange } = setup(GAME(DRAW()))
     fireEvent.change(screen.getByRole('combobox', { name: 'Mover Duda para' }), { target: { value: '1' } })
     await waitFor(() => expect(onGameChange).toHaveBeenCalledTimes(1))
     expect(sent(onGameChange)).toMatchObject({ teams: [['a', 'b'], ['c', 'd']], reserves: ['e'] })
   })
 
-  it('Reservas no select', async () => {
+  it('Banco no select', async () => {
     const { onGameChange } = setup(GAME(DRAW()))
     fireEvent.change(screen.getByRole('combobox', { name: 'Mover Ana para' }), { target: { value: 'reserves' } })
     await waitFor(() => expect(onGameChange).toHaveBeenCalledTimes(1))
@@ -229,7 +229,7 @@ describe('Mover para (teclado e toque)', () => {
     setup(GAME(DRAW()))
     const cris = screen.getByRole('combobox', { name: 'Mover Cris para' })
     const opts = within(cris).getAllByRole('option') as HTMLOptionElement[]
-    expect(opts.map((o) => o.textContent)).toEqual(['Time A (cheio)', 'Time B', 'Reservas'])
+    expect(opts.map((o) => o.textContent)).toEqual(['Time A (cheio)', 'Time B', 'Banco'])
     expect(opts[0].disabled).toBe(true)
     expect((cris as HTMLSelectElement).value).toBe('1')
     const dani = within(screen.getByRole('combobox', { name: 'Mover Duda para' })).getAllByRole('option') as HTMLOptionElement[]
@@ -305,7 +305,7 @@ describe('ids que saíram do sorteio', () => {
     fireEvent.drop(reserves(), { dataTransfer: { ...data, getData: () => 'a' } })
     fireEvent.drop(row('Cris'), { dataTransfer: { ...data, getData: () => 'a' } })
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(screen.queryByText('Solte aqui para mandar às reservas')).toBeNull()
+    expect(screen.queryByText('Solte aqui para mandar ao banco')).toBeNull()
   })
 })
 

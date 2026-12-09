@@ -50,10 +50,18 @@ const calls = (f: ReturnType<typeof vi.fn>, key: string) =>
   f.mock.calls.filter(([p, i]) => `${(i as RequestInit | undefined)?.method ?? 'GET'} ${p}` === key)
 const body = (c: unknown[]) => (c[1] as RequestInit).body
 
-// O número do contador vai em <strong> (markup do v4): casa pelo texto do span inteiro.
+// O número do contador vai em <strong>: casa pelo texto do span inteiro.
 const counterEl = (text: string) => (_: string, el: Element | null) => el?.tagName === 'SPAN' && el.textContent === text
 const counter = (text: string) => screen.getByText(counterEl(text))
-const pagou = (name: string) => screen.findByLabelText(`Pagou: ${name}`) as Promise<HTMLInputElement>
+// O elenco fica na aba "Elenco" (v6): abre a aba antes de procurar a caixa.
+async function openRoster() {
+  const tab = await screen.findByRole('button', { name: /^Elenco/ })
+  if (tab.getAttribute('aria-current') !== 'page') fireEvent.click(tab)
+}
+const pagou = async (name: string) => {
+  await openRoster()
+  return (await screen.findByLabelText(`Convocar ${name}`)) as HTMLInputElement
+}
 
 beforeEach(() => {
   vi.stubGlobal('confirm', vi.fn(() => true))
@@ -69,9 +77,9 @@ describe('adicionar', () => {
     await pagou('Ana')
     const btn = screen.getByRole('button', { name: 'Adicionar' }) as HTMLButtonElement
     expect(btn.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('Nome do jogador'), { target: { value: '   ' } })
+    fireEvent.change(screen.getByLabelText('Nome do novo jogador'), { target: { value: '   ' } })
     expect(btn.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('Nome do jogador'), { target: { value: 'Cris' } })
+    fireEvent.change(screen.getByLabelText('Nome do novo jogador'), { target: { value: 'Cris' } })
     expect(btn.disabled).toBe(false)
   })
 
@@ -79,7 +87,7 @@ describe('adicionar', () => {
     const CRIS: Player = { id: 'p3', name: 'Cris', rating: 3, archived: false }
     const f = setup(authed({ 'POST /api/admin/players': { status: 201, body: CRIS } }))
     await pagou('Ana')
-    const input = screen.getByLabelText('Nome do jogador') as HTMLInputElement
+    const input = screen.getByLabelText('Nome do novo jogador') as HTMLInputElement
     fireEvent.change(input, { target: { value: 'Cris' } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect(await pagou('Cris')).toBeTruthy()
@@ -92,7 +100,7 @@ describe('adicionar', () => {
     await pagou('Ana')
     const form = screen.getByRole('form', { name: 'Novo jogador' })
     fireEvent.click(within(form).getByRole('button', { name: '4,5 estrelas' }))
-    fireEvent.change(screen.getByLabelText('Nome do jogador'), { target: { value: 'Dani' } })
+    fireEvent.change(screen.getByLabelText('Nome do novo jogador'), { target: { value: 'Dani' } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
     await pagou('Dani')
     expect(JSON.parse(body(calls(f, 'POST /api/admin/players')[0]) as string)).toEqual({ name: 'Dani', rating: 4.5 })
@@ -101,7 +109,7 @@ describe('adicionar', () => {
   it('erro 400 aparece com role=alert e mantém o nome digitado', async () => {
     setup(authed({ 'POST /api/admin/players': { status: 400, body: { error: 'Nome inválido' } } }))
     await pagou('Ana')
-    const input = screen.getByLabelText('Nome do jogador') as HTMLInputElement
+    const input = screen.getByLabelText('Nome do novo jogador') as HTMLInputElement
     fireEvent.change(input, { target: { value: 'X' } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Nome inválido')
@@ -128,10 +136,10 @@ describe('lista', () => {
     expect(JSON.parse(body(calls(f, 'PATCH /api/admin/players/p1')[0]) as string)).toEqual({ rating: 0.5 })
   })
 
-  it('dica do formulário segue o texto do v4', async () => {
+  it('dica da lista segue o texto do v6', async () => {
     setup(authed())
     await pagou('Ana')
-    expect(screen.getByText('Clique na metade esquerda de uma estrela para dar meia.')).toBeTruthy()
+    expect(screen.getByText('Marque quem vai jogar. Para dar meia estrela, clique na metade esquerda.')).toBeTruthy()
   })
 
   it('renomear ao sair do campo faz PATCH {name}', async () => {
@@ -168,7 +176,7 @@ describe('lista', () => {
     const f = setup(authed({ 'DELETE /api/admin/players/p1': { status: 200, body: { game: null } } }))
     await pagou('Ana')
     fireEvent.click(screen.getByRole('button', { name: 'Remover Ana' }))
-    await waitFor(() => expect(screen.queryByLabelText('Pagou: Ana')).toBeNull())
+    await waitFor(() => expect(screen.queryByLabelText('Convocar Ana')).toBeNull())
     expect(calls(f, 'DELETE /api/admin/players/p1')).toHaveLength(1)
   })
 
@@ -178,7 +186,7 @@ describe('lista', () => {
     await pagou('Ana')
     fireEvent.click(screen.getByRole('button', { name: 'Remover Ana' }))
     expect(calls(f, 'DELETE /api/admin/players/p1')).toHaveLength(0)
-    expect(screen.getByLabelText('Pagou: Ana')).toBeTruthy()
+    expect(screen.getByLabelText('Convocar Ana')).toBeTruthy()
   })
 })
 
@@ -189,12 +197,12 @@ describe('pagamentos', () => {
   it('marcar atualiza o contador na hora e não faz requisição', async () => {
     const f = setup(authed())
     const box = await pagou('Ana')
-    expect(counter('0 de 2 jogadores')).toBeTruthy()
+    expect(counter('0 de 2 convocados para o próximo jogo')).toBeTruthy()
     fireEvent.click(box)
-    expect(counter('1 de 2 jogadores')).toBeTruthy()
+    expect(counter('1 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect((await pagou('Ana')).checked).toBe(true)
     fireEvent.click(await pagou('Bia'))
-    expect(counter('2 de 2 jogadores')).toBeTruthy()
+    expect(counter('2 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect(anyPut(f)).toHaveLength(0)
   })
 
@@ -202,9 +210,9 @@ describe('pagamentos', () => {
     const f = setup(authed({ 'GET /api/admin/game': { status: 200, body: { ...GAME, paid: ['p1'] } } }))
     const box = await pagou('Ana')
     expect(box.checked).toBe(true)
-    expect(counter('1 de 2 jogadores')).toBeTruthy()
+    expect(counter('1 de 2 convocados para o próximo jogo')).toBeTruthy()
     fireEvent.click(box)
-    expect(counter('0 de 2 jogadores')).toBeTruthy()
+    expect(counter('0 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect(anyPut(f)).toHaveLength(0)
   })
 
@@ -212,6 +220,8 @@ describe('pagamentos', () => {
     const draw = { teamCount: 2, teamSize: 1, teams: [['p1'], ['p2']], reserves: [], locks: { p1: 0 } }
     const f = setup(authed({ 'GET /api/admin/game': { status: 200, body: { ...GAME, paid: ['p1', 'p2'], draw } } }))
     fireEvent.click(await pagou('Ana'))
+    // Os times ficam na aba Escalação.
+    fireEvent.click(screen.getByRole('button', { name: 'Escalação' }))
     expect(screen.queryByRole('button', { name: 'Travar Ana neste time' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Destravar Ana' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Travar Bia neste time' })).toBeTruthy()
@@ -223,7 +233,7 @@ describe('pagamentos', () => {
     const box = await pagou('Ana')
     expect(box.disabled).toBe(true)
     expect(box.title).toBe('Cadastre a data do jogo primeiro')
-    expect(counter('0 de 2 jogadores')).toBeTruthy()
+    expect(counter('0 de 2 convocados para o próximo jogo')).toBeTruthy()
   })
 })
 
@@ -320,13 +330,13 @@ describe('casos extras', () => {
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(calls(f, 'DELETE /api/admin/players/p1')).toHaveLength(1)
     d.resolve({ status: 200, body: { game: null } })
-    await waitFor(() => expect(screen.queryByLabelText('Pagou: Ana')).toBeNull())
+    await waitFor(() => expect(screen.queryByLabelText('Convocar Ana')).toBeNull())
   })
 
   it('submeter o formulário (Enter) adiciona', async () => {
     const f = setup(authed({ 'POST /api/admin/players': { status: 201, body: { ...ANA, id: 'p5', name: 'Eva' } } }))
     await pagou('Ana')
-    fireEvent.change(screen.getByLabelText('Nome do jogador'), { target: { value: 'Eva' } })
+    fireEvent.change(screen.getByLabelText('Nome do novo jogador'), { target: { value: 'Eva' } })
     fireEvent.submit(screen.getByRole('form', { name: 'Novo jogador' }))
     await pagou('Eva')
     expect(calls(f, 'POST /api/admin/players')).toHaveLength(1)
@@ -335,7 +345,7 @@ describe('casos extras', () => {
   it('nome de 61 caracteres: mensagem 400 do servidor no alerta', async () => {
     setup(authed({ 'POST /api/admin/players': { status: 400, body: { error: 'Nome deve ter até 60 caracteres' } } }))
     await pagou('Ana')
-    fireEvent.change(screen.getByLabelText('Nome do jogador'), { target: { value: 'x'.repeat(61) } })
+    fireEvent.change(screen.getByLabelText('Nome do novo jogador'), { target: { value: 'x'.repeat(61) } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Nome deve ter até 60 caracteres')
   })
@@ -343,7 +353,7 @@ describe('casos extras', () => {
   it('nomes duplicados são permitidos, cada linha com sua caixa e estrelas', async () => {
     setup(authed({ 'GET /api/admin/players': { status: 200, body: [ANA, { ...BIA, name: 'Ana' }] } }))
     await pagou('Ana').catch(() => {})
-    const boxes = await screen.findAllByLabelText('Pagou: Ana')
+    const boxes = await screen.findAllByLabelText('Convocar Ana')
     expect(boxes).toHaveLength(2)
     expect(within(screen.getByTestId('player-p1')).getByRole('group', { name: '4 estrelas' })).toBeTruthy()
     expect(within(screen.getByTestId('player-p2')).getByRole('group', { name: '2,5 estrelas' })).toBeTruthy()
@@ -352,7 +362,7 @@ describe('casos extras', () => {
   it('id arquivado restante em game.paid não infla o contador', async () => {
     setup(authed({ 'GET /api/admin/game': { status: 200, body: { ...GAME, paid: ['p1', 'arquivado'] } } }))
     await pagou('Ana')
-    expect(counter('1 de 2 jogadores')).toBeTruthy()
+    expect(counter('1 de 2 convocados para o próximo jogo')).toBeTruthy()
   })
 
   it('erro de linha inclui o nome do jogador', async () => {
@@ -363,19 +373,18 @@ describe('casos extras', () => {
   })
 })
 
-describe('Marcar todos / Limpar', () => {
+describe('Convocar todos / Desmarcar todos', () => {
   const DRAW = { teamCount: 2, teamSize: 1, teams: [['p1'], ['p2']], reserves: [], locks: {} }
-  const all = () => screen.getByRole('button', { name: 'Marcar todos' }) as HTMLButtonElement
-  const none = () => screen.getByRole('button', { name: 'Limpar' }) as HTMLButtonElement
+  const all = () => screen.getByRole('button', { name: 'Convocar todos' }) as HTMLButtonElement
+  const none = () => screen.getByRole('button', { name: 'Desmarcar todos' }) as HTMLButtonElement
   const anyPut = (f: ReturnType<typeof vi.fn>) =>
     f.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'PUT')
 
   it('Marcar todos marca na tela, sem requisição', async () => {
     const f = setup(authed())
     await pagou('Ana')
-    expect(screen.getByText('Quem vai jogar')).toBeTruthy()
     fireEvent.click(all())
-    expect(counter('2 de 2 jogadores')).toBeTruthy()
+    expect(counter('2 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect((await pagou('Bia')).checked).toBe(true)
     expect(anyPut(f)).toHaveLength(0)
   })
@@ -384,7 +393,7 @@ describe('Marcar todos / Limpar', () => {
     const f = setup(authed({ 'GET /api/admin/game': { status: 200, body: { ...GAME, paid: ['p1', 'p2'] } } }))
     await pagou('Ana')
     fireEvent.click(none())
-    expect(counter('0 de 2 jogadores')).toBeTruthy()
+    expect(counter('0 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect(screen.queryByText('O sorteio será apagado.')).toBeNull()
     expect(anyPut(f)).toHaveLength(0)
   })
@@ -394,10 +403,10 @@ describe('Marcar todos / Limpar', () => {
     await pagou('Ana')
     fireEvent.click(none())
     expect(screen.getByText('O sorteio será apagado.')).toBeTruthy()
-    expect(counter('2 de 2 jogadores')).toBeTruthy()
-    const card = screen.getByRole('group', { name: 'Confirmar limpeza' })
-    fireEvent.click(within(card).getByRole('button', { name: 'Limpar tudo' }))
-    expect(counter('0 de 2 jogadores')).toBeTruthy()
+    expect(counter('2 de 2 convocados para o próximo jogo')).toBeTruthy()
+    const card = screen.getByRole('group', { name: 'Confirmar desmarcar todos' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Desmarcar e apagar sorteio' }))
+    expect(counter('0 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect(screen.queryByText('O sorteio será apagado.')).toBeNull()
     expect(document.activeElement).toBe(all())
     expect(anyPut(f)).toHaveLength(0)
@@ -410,7 +419,7 @@ describe('Marcar todos / Limpar', () => {
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByText('O sorteio será apagado.')).toBeNull()
-    expect(counter('1 de 2 jogadores')).toBeTruthy()
+    expect(counter('1 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect(document.activeElement).toBe(trigger)
   })
 
@@ -422,7 +431,7 @@ describe('Marcar todos / Limpar', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }))
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancelar' }), { key: 'Escape' })
     expect(screen.queryByText('O sorteio será apagado.')).toBeNull()
-    expect(counter('1 de 2 jogadores')).toBeTruthy()
+    expect(counter('1 de 2 convocados para o próximo jogo')).toBeTruthy()
     expect(document.activeElement).toBe(trigger)
   })
 
@@ -441,7 +450,7 @@ describe('Marcar todos / Limpar', () => {
     await pagou('Ana')
     fireEvent.click(none())
     expect(screen.queryByText('O sorteio será apagado.')).toBeNull()
-    expect(counter('0 de 2 jogadores')).toBeTruthy()
+    expect(counter('0 de 2 convocados para o próximo jogo')).toBeTruthy()
   })
 
   it('sem jogo ativo os dois botões ficam desabilitados, com explicação', async () => {

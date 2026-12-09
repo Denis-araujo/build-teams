@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, UnauthorizedError, type Settings } from '../api'
+import { Alert } from './Alert'
 
 type Props = {
   settings: Settings | null
@@ -30,24 +31,24 @@ export function SettingsToggle({ settings, setSettings, onUnauthorized }: Props)
 
   return (
     <section
-      className="flex flex-col gap-2 border-t border-neutral-900 px-[18px] py-3 text-[13px]"
+      className="flex flex-col gap-2 px-[22px] py-[14px] text-[14px] shadow-[inset_0_1px_0_var(--line)]"
       aria-label="Configurações"
     >
-      <label className="flex items-center justify-between gap-[10px] cursor-pointer">
-        Membro vê as estrelas
+      <label className="flex cursor-pointer items-center justify-between gap-[10px]">
+        <span className="flex flex-col">
+          <span className="font-medium">Membro vê as estrelas</span>
+          <span className="text-[12px] text-faint">Notas, somas e equilíbrio aparecem na página dos membros.</span>
+        </span>
         <input
           type="checkbox"
-          className="size-4 accent-[var(--navy)] cursor-pointer m-0 flex-none disabled:cursor-not-allowed"
+          className="m-0 size-[17px] flex-none cursor-pointer accent-accent disabled:cursor-not-allowed"
+          aria-label="Membro vê as estrelas"
           checked={settings?.memberSeesStars ?? false}
           disabled={!settings || busy}
           onChange={(e) => void toggle(e.target.checked)}
         />
       </label>
-      {error && (
-        <p className="m-0 px-3 py-2 rounded-sm bg-gold-tint text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Alert>{error}</Alert>}
     </section>
   )
 }

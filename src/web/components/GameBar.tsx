@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent }
 import { api, HttpError, UnauthorizedError } from '../api'
 import { isGameMomentAllowed, todayInBrasilia } from '../../shared/dates'
 import type { Game } from '../../shared/types'
-import { formatGameShort } from '../format'
+import { formatGameShort, formatGameWeekday } from '../format'
+import { Alert } from './Alert'
 import { GameCard } from './GameCard'
 
 type Props = {
@@ -15,26 +16,26 @@ type Mode = 'view' | 'confirm' | 'edit'
 
 const DEFAULT_TIME = '19:00'
 const PAST_MESSAGE = 'Escolha um dia e uma hora que ainda não passaram.'
-const FIELD_LABEL = 'flex flex-col gap-[6px] text-[13px] text-neutral-400'
-// O preflight zera o padding interno do campo de data/hora do Chrome; o v4 (sem preflight) tem 1px em cima e embaixo.
-const FIELD_INPUT =
-  'input box-border w-full border border-line bg-bg text-text [&::-webkit-datetime-edit-fields-wrapper]:py-px'
+const FIELD_LABEL = 'flex flex-col gap-[6px] text-[13px] font-medium text-text'
+// O preflight zera o padding interno do campo de data/hora do Chrome: devolve 1px em cima e embaixo.
+const FIELD_INPUT = 'input h-[40px] border-line-2 bg-bg [&::-webkit-datetime-edit-fields-wrapper]:py-px'
+const PANEL = 'flex flex-col gap-[14px] rounded-xl bg-surface p-5 shadow-md'
 
-// Validação local: texto simples (v4). Erro do servidor: alerta gold-tint (brief seção 5).
+// Validação local: texto simples. Erro do servidor: alerta dourado.
 function FormError({ error }: { error: { text: string; server: boolean } }) {
-  return (
-    <span
-      className={
-        error.server
-          ? 'rounded-sm bg-gold-tint px-3 py-2 text-[13px] text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]'
-          : 'text-[13px] text-gold-ink'
-      }
-      role="alert"
-    >
+  return error.server ? (
+    <Alert>{error.text}</Alert>
+  ) : (
+    <span className="text-[13px] text-gold-ink" role="alert">
       {error.text}
     </span>
   )
 }
+
+/** Fora da visualização, o título grande sai de cena: o h1 da tela continua para leitores de tela. */
+const hiddenTitle = (game: Game | null) => (
+  <h1 className="sr-only">{game ? formatGameWeekday(game.date) : 'Sem data marcada'}</h1>
+)
 
 export function GameBar({ game, setGame, onUnauthorized }: Props) {
   const [mode, setMode] = useState<Mode>('view')
@@ -43,7 +44,7 @@ export function GameBar({ game, setGame, onUnauthorized }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; server: boolean } | null>(null)
 
-  const root = useRef<HTMLElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const busyRef = useRef(false)
   // Sem window.confirm, o botão que abriu o formulário/confirmação some: devolvemos o foco ao que existir no novo estado.
   const [pendingFocus, setPendingFocus] = useState<{ target: 'edit' | 'delete' | 'mark' } | null>(null)
@@ -109,17 +110,20 @@ export function GameBar({ game, setGame, onUnauthorized }: Props) {
   if (shown === 'confirm' && game) {
     return (
       <GameCard game={game} rootRef={root}>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3" onKeyDown={onEsc}>
-          <div className="flex flex-col gap-[3px]">
-            <span className="text-[15px] font-medium">Excluir o jogo de {formatGameShort(game.date, game.time)}?</span>
-            <span className="text-[13px] text-neutral-400">Pagamentos e sorteio serão perdidos.</span>
-            {error && <FormError error={error} />}
+        {hiddenTitle(game)}
+        <div className={`${PANEL} max-w-[520px]`} onKeyDown={onEsc}>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[17px] font-semibold tracking-[-0.015em]">
+              Excluir o jogo de {formatGameShort(game.date, game.time)}?
+            </span>
+            <span className="text-[14px] text-muted">A lista de convocados e o sorteio serão perdidos.</span>
           </div>
-          <div className="flex gap-[6px]">
-            <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => close('delete')}>
+          {error && <FormError error={error} />}
+          <div className="flex gap-2">
+            <button className="btn btn-secondary h-9 px-[14px]" type="button" disabled={busy} onClick={() => close('delete')}>
               Cancelar
             </button>
-            <button className="btn btn-primary" type="button" disabled={busy} onClick={remove}>
+            <button className="btn btn-primary h-9 px-[14px]" type="button" disabled={busy} onClick={remove}>
               Excluir data
             </button>
           </div>
@@ -131,10 +135,11 @@ export function GameBar({ game, setGame, onUnauthorized }: Props) {
   if (shown === 'edit') {
     return (
       <GameCard game={game} rootRef={root}>
-        <form className="flex flex-col gap-3" onSubmit={submit} onKeyDown={onEsc}>
-          <span className="text-[15px] font-medium">{game ? 'Alterar data do jogo' : 'Marcar jogo'}</span>
+        {hiddenTitle(game)}
+        <form className={`${PANEL} max-w-[600px]`} onSubmit={submit} onKeyDown={onEsc}>
+          <span className="text-[17px] font-semibold tracking-[-0.015em]">{game ? 'Alterar data do jogo' : 'Marcar jogo'}</span>
           <div className="flex flex-wrap items-end gap-[10px]">
-            <label className={`${FIELD_LABEL} flex-[1_1_160px]`}>
+            <label className={`${FIELD_LABEL} flex-[1_1_170px]`}>
               Dia
               <input
                 className={FIELD_INPUT}
@@ -148,11 +153,11 @@ export function GameBar({ game, setGame, onUnauthorized }: Props) {
               Hora
               <input className={FIELD_INPUT} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             </label>
-            <div className="flex gap-[6px]">
-              <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => close(game ? 'edit' : 'mark')}>
+            <div className="flex gap-2">
+              <button className="btn btn-secondary h-[40px] px-[14px]" type="button" disabled={busy} onClick={() => close(game ? 'edit' : 'mark')}>
                 Cancelar
               </button>
-              <button className="btn btn-primary" type="submit" disabled={busy}>
+              <button className="btn btn-primary h-[40px] px-4" type="submit" disabled={busy}>
                 Salvar
               </button>
             </div>

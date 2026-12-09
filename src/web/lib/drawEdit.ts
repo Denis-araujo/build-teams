@@ -84,7 +84,7 @@ export function canMoveToTeam(
   if (locate(draw, playerId) !== -1 && (draw.teams[teamIndex]?.length ?? 0) >= draw.teamSize) {
     return {
       ok: false,
-      reason: `Time ${teamLetter(teamIndex)} está cheio (${draw.teamSize} jogadores). Troque com alguém ou mova alguém para as reservas.`,
+      reason: `Time ${teamLetter(teamIndex)} está cheio (${draw.teamSize} jogadores). Troque com alguém ou mova alguém para o banco.`,
     }
   }
   return { ok: true }

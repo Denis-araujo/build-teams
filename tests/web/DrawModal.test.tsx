@@ -32,22 +32,22 @@ describe('estrutura', () => {
     setup({ open: false })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
-  it('dialog modal rotulado pelo título, com a contagem de jogadores', () => {
+  it('dialog modal rotulado pelo título, com a contagem de convocados', () => {
     setup()
     const d = screen.getByRole('dialog', { name: 'Formato do jogo' })
     expect(d.getAttribute('aria-modal')).toBe('true')
-    expect(screen.getByText('14 de 16 jogadores')).toBeTruthy()
+    expect(screen.getByText('14 de 16 convocados')).toBeTruthy()
   })
 })
 
 describe('resumo', () => {
   it('14 pagos, 2x6', () => {
     setup()
-    expect(screen.getByText('12 vagas · 2 jogadores ficam como reserva.')).toBeTruthy()
+    expect(screen.getByText('12 vagas · 2 jogadores vão para o banco.')).toBeTruthy()
   })
   it('singular', () => {
     setup({ paidCount: 13 })
-    expect(screen.getByText('12 vagas · 1 jogador fica como reserva.')).toBeTruthy()
+    expect(screen.getByText('12 vagas · 1 jogador vai para o banco.')).toBeTruthy()
   })
   it('todos jogam', () => {
     setup({ paidCount: 12 })
@@ -64,7 +64,7 @@ describe('resumo', () => {
   })
   it('nota de travas só com sorteio existente', () => {
     setup({ hasTeams: true, lockedCount: 1 })
-    expect(screen.getByText('12 vagas · 2 jogadores ficam como reserva. 1 jogador travado será mantido.')).toBeTruthy()
+    expect(screen.getByText('12 vagas · 2 jogadores vão para o banco. 1 jogador travado será mantido.')).toBeTruthy()
     cleanup()
     setup({ hasTeams: true, lockedCount: 3 })
     expect(screen.getByText(/3 jogadores travados serão mantidos\.$/)).toBeTruthy()
@@ -78,7 +78,7 @@ describe('controles', () => {
   it('atalho 3 times de 4 ajusta os dois valores', () => {
     setup()
     click('3 times de 4')
-    expect(screen.getByText('12 vagas · 2 jogadores ficam como reserva.')).toBeTruthy()
+    expect(screen.getByText('12 vagas · 2 jogadores vão para o banco.')).toBeTruthy()
     expect(screen.getByTestId('teams-value').textContent).toBe('3')
     expect(screen.getByTestId('size-value').textContent).toBe('4')
   })

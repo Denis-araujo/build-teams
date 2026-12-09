@@ -38,7 +38,9 @@ function setup(initial: Game | null, opts: { externalBusy?: boolean } = {}) {
 }
 
 const lastDraw = (f: ReturnType<typeof vi.fn>) => (f.mock.calls.at(-1)![0] as Game).draw as DrawState
-const open = () => fireEvent.click(screen.getByRole('button', { name: 'Montar times' }))
+const open = () => fireEvent.click(screen.getByRole('button', { name: 'Alterar formato' }))
+const drawNow = () => screen.getByRole('button', { name: 'Sortear times' }) as HTMLButtonElement
+const ONBOARDING = { name: 'Monte os times' }
 
 describe('copiar escalação', () => {
   it('o texto copiado traz a hora do jogo', async () => {
@@ -47,21 +49,22 @@ describe('copiar escalação', () => {
     setup({ ...GAME(['a', 'b', 'c'], draw), time: '20:30' })
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     fireEvent.click(screen.getByRole('button', { name: 'Copiar escalação' }))
-    await screen.findByRole('button', { name: 'Copiado ✓' })
+    await screen.findByRole('button', { name: 'Copiado' })
     expect((writeText.mock.calls[0] as unknown[])[0]).toContain(' às 20:30')
   })
 })
 
 describe('estados iniciais', () => {
-  it('sem sorteio: onboarding de três passos; cabeçalho só com o título (sem chip nem botões)', () => {
+  it('sem sorteio: onboarding de três passos e números de convocados; sem quadra nem botões dela', () => {
     setup(GAME(['a', 'b']))
-    expect(screen.getByText('Monte os times em três passos')).toBeTruthy()
-    expect(screen.queryByText('Nenhum time montado ainda')).toBeNull()
-    expect(screen.getByText('2 de 6 marcados na lista ao lado.')).toBeTruthy()
-    expect(screen.queryByText(/times ×/)).toBeNull()
+    expect(screen.getByRole('heading', ONBOARDING)).toBeTruthy()
+    expect(screen.getByText('2 de 6')).toBeTruthy()
+    expect(screen.getByText('Convocados')).toBeTruthy()
+    expect(screen.queryByText('Em quadra')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Quadra' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Sortear de novo/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Formato' })).toBeNull()
-    expect(screen.queryByText('Equilíbrio')).toBeNull()
+    expect(screen.queryByText('Equilibrado')).toBeNull()
   })
   it('config padrão 2 × 6 no formato do modal, sem chip antes do sorteio', () => {
     setup(GAME(['a', 'b']))
@@ -69,14 +72,16 @@ describe('estados iniciais', () => {
     expect(screen.getByTestId('teams-value').textContent).toBe('2')
     expect(screen.getByTestId('size-value').textContent).toBe('6')
   })
-  it('com sorteio: chip "2 times × 2", Formato e Sortear de novo no cabeçalho, sem Montar times', () => {
+  it('com sorteio: números da quadra (2×2), Formato e Sortear de novo no cabeçalho, sem onboarding', () => {
     const draw: DrawState = { teamCount: 2, teamSize: 2, teams: [['a', 'b'], ['c']], reserves: [], locks: {} }
     setup(GAME(['a', 'b', 'c'], draw))
-    expect(screen.getByText('2 times × 2')).toBeTruthy()
+    expect(screen.getByText('2×2')).toBeTruthy()
+    expect(screen.getByText('Em quadra')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Quadra' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Formato' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sortear de novo' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Montar times' })).toBeNull()
-    expect(screen.queryByText('Monte os times em três passos')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sortear times' })).toBeNull()
+    expect(screen.queryByRole('heading', ONBOARDING)).toBeNull()
   })
   it('Formato abre o modal do formato', () => {
     const draw: DrawState = { teamCount: 2, teamSize: 2, teams: [['a', 'b'], ['c']], reserves: [], locks: {} }
@@ -88,36 +93,50 @@ describe('estados iniciais', () => {
   it('sorteio com todas as listas vazias é estado vazio: onboarding, sem cards nem equilíbrio', () => {
     const draw: DrawState = { teamCount: 2, teamSize: 2, teams: [[], []], reserves: [], locks: {} }
     setup(GAME(['a', 'b'], draw))
-    expect(screen.getByText('Monte os times em três passos')).toBeTruthy()
+    expect(screen.getByRole('heading', ONBOARDING)).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Time A' })).toBeNull()
-    expect(screen.queryByText('Equilíbrio')).toBeNull()
+    expect(screen.queryByTestId('balance-bar')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Formato' })).toBeNull()
   })
   it('sorteio só com ids desconhecidos também é estado vazio', () => {
     const draw: DrawState = { teamCount: 2, teamSize: 2, teams: [['zz'], []], reserves: [], locks: {} }
     setup(GAME(['a', 'b'], draw))
-    expect(screen.getByText('Monte os times em três passos')).toBeTruthy()
+    expect(screen.getByRole('heading', ONBOARDING)).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Time A' })).toBeNull()
   })
-  it('onboarding: passo 1 concluído e botão habilitado com 2 marcados; desabilitado com 1', () => {
+  it('onboarding: passo 1 concluído e Sortear times habilitado com 2 convocados; desabilitado com 1', () => {
     setup(GAME(['a']))
-    expect((screen.getByRole('button', { name: 'Montar times' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('1').className).not.toContain('bg-navy')
+    expect(drawNow().disabled).toBe(true)
+    expect(screen.getByTestId('step-dot-1').className).not.toContain('bg-accent')
     cleanup()
     setup(GAME(['a', 'b']))
-    expect((screen.getByRole('button', { name: 'Montar times' }) as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.getByText('1').className).toContain('bg-navy')
+    expect(drawNow().disabled).toBe(false)
+    expect(screen.getByTestId('step-dot-1').className).toContain('bg-accent')
   })
-  it('onboarding: o clique em Montar times abre o formato', () => {
+  it('onboarding: Alterar formato abre o formato', () => {
     setup(GAME(['a', 'b']))
     open()
     expect(screen.getByTestId('teams-value')).toBeTruthy()
   })
-  it('sem jogo: Montar times desabilitado com dica', () => {
+  it('onboarding: Sortear times sorteia direto no formato padrão (2 × 6)', () => {
+    const { onGameChange } = setup(GAME(['a', 'b', 'c']))
+    fireEvent.click(drawNow())
+    const draw = lastDraw(onGameChange)
+    expect(draw.teamCount).toBe(2)
+    expect(draw.teamSize).toBe(6)
+    expect(screen.getByRole('heading', { name: 'Time A' })).toBeTruthy()
+  })
+  it('onboarding: Revisar elenco chama onReviewRoster', () => {
+    const onReviewRoster = vi.fn()
+    render(<DrawArea game={GAME(['a'])} players={PLAYERS} onGameChange={() => {}} onReviewRoster={onReviewRoster} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar elenco' }))
+    expect(onReviewRoster).toHaveBeenCalledTimes(1)
+  })
+  it('sem jogo: Sortear times desabilitado com dica', () => {
     setup(null)
-    expect((screen.getByRole('button', { name: 'Montar times' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(drawNow().disabled).toBe(true)
     expect(screen.getByText('Cadastre a data do jogo primeiro')).toBeTruthy()
-    expect(screen.getByText('Monte os times em três passos')).toBeTruthy()
+    expect(screen.getByRole('heading', ONBOARDING)).toBeTruthy()
   })
 })
 
@@ -140,9 +159,9 @@ describe('sortear', () => {
     expect(draw.teams.every((t) => t.length <= 2)).toBe(true)
 
     expect(screen.getByRole('heading', { name: 'Time A' })).toBeTruthy()
-    expect(screen.getByText('Reservas · 1')).toBeTruthy()
-    expect(screen.getByText('Equilíbrio')).toBeTruthy()
-    expect(screen.getByText('2 times × 2')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Banco · 1' })).toBeTruthy()
+    expect(screen.getByTestId('balance-bar')).toBeTruthy()
+    expect(screen.getByText('2×2')).toBeTruthy()
   })
 
   it('nomes duplicados aparecem separadamente', () => {
@@ -155,7 +174,7 @@ describe('sortear', () => {
   it('rodapé com as duas dicas e sem aviso quando ninguém ficou de fora', () => {
     const draw: DrawState = { teamCount: 2, teamSize: 1, teams: [['a'], ['b']], reserves: [], locks: {} }
     setup(GAME(['a', 'b'], draw))
-    expect(screen.getByText('Arraste para trocar de time')).toBeTruthy()
+    expect(screen.getByText('Arraste para trocar de time ou mandar para o banco')).toBeTruthy()
     expect(screen.getByText('Cadeado mantém o jogador no time ao sortear de novo')).toBeTruthy()
     expect(screen.queryByText(/de fora/)).toBeNull()
   })
@@ -163,12 +182,12 @@ describe('sortear', () => {
   it('aviso de jogador que ficou de fora depois do sorteio', () => {
     const draw: DrawState = { teamCount: 2, teamSize: 1, teams: [['a'], ['b']], reserves: [], locks: {} }
     setup(GAME(['a', 'b', 'c'], draw))
-    expect(screen.getByText('1 jogador ficou de fora — sorteie de novo para incluir.')).toBeTruthy()
+    expect(screen.getByText('1 convocado ficou de fora — sorteie de novo para incluir.')).toBeTruthy()
   })
   it('aviso no plural', () => {
     const draw: DrawState = { teamCount: 2, teamSize: 1, teams: [['a'], ['b']], reserves: [], locks: {} }
     setup(GAME(['a', 'b', 'c', 'd'], draw))
-    expect(screen.getByText('2 jogadores ficaram de fora — sorteie de novo para incluir.')).toBeTruthy()
+    expect(screen.getByText('2 convocados ficaram de fora — sorteie de novo para incluir.')).toBeTruthy()
   })
 
   it('Sortear de novo mantém a config guardada e as travas só de pagos', () => {

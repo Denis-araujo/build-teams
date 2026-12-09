@@ -44,6 +44,16 @@ const authed = (over: Routes = {}): Routes => ({
   ...over,
 })
 
+// O elenco fica na aba "Elenco" e os times na aba "Escalação" (v6).
+async function openRoster() {
+  const tab = await screen.findByRole('button', { name: /^Elenco/ })
+  if (tab.getAttribute('aria-current') !== 'page') fireEvent.click(tab)
+}
+const openLineup = () => fireEvent.click(screen.getByRole('button', { name: 'Escalação' }))
+async function convocar(name: string) {
+  await openRoster()
+  return (await screen.findByLabelText(`Convocar ${name}`)) as HTMLInputElement
+}
 const body = (c: unknown[]) => (c[1] as RequestInit).body as string
 const calls = (f: ReturnType<typeof vi.fn>, key: string) =>
   f.mock.calls.filter(([p, i]) => `${(i as RequestInit | undefined)?.method ?? 'GET'} ${p}` === key)
@@ -68,12 +78,14 @@ describe('login', () => {
     return input
   }
 
-  it('a tela de login tem um único h1 "Entrar como administrador"', async () => {
+  it('a tela de login tem um único h1 (a apresentação) e o formulário "Entrar como organizador"', async () => {
     setup({ 'GET /api/admin/me': { status: 401 } })
     await screen.findByLabelText('Senha')
     const h1 = screen.getAllByRole('heading', { level: 1 })
-    expect(h1.map((h) => h.textContent)).toEqual(['Entrar como administrador'])
-    expect(screen.getByText('Só o organizador convoca, dá estrelas e sorteia os times.')).toBeTruthy()
+    expect(h1.map((h) => h.textContent)).toEqual(['Times parelhos, toda semana.'])
+    expect(screen.getByRole('heading', { level: 2, name: 'Entrar como organizador' })).toBeTruthy()
+    expect(screen.getByText('Só o organizador convoca, dá estrelas e sorteia.')).toBeTruthy()
+    expect(screen.getByText('Acesso restrito')).toBeTruthy()
   })
 
   it('sem sessão mostra o formulário de senha', async () => {
@@ -123,8 +135,9 @@ describe('login', () => {
       'GET /api/admin/players': { status: 200, body: [] },
     })
     await submit('certa')
-    expect(await screen.findByText('Nenhum jogo marcado')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Jogadores e sorteio' })).toBeTruthy()
+    expect(await screen.findByText('Sem data marcada')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Jogo' })).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Seções' })).toBeTruthy()
     expect(calls(f, 'GET /api/admin/bootstrap').length).toBeGreaterThan(0)
   })
 })
@@ -145,7 +158,7 @@ describe('rascunho e Salvar', () => {
 
   it('o painel carrega com uma única requisição (bootstrap) e sem barra de salvar', async () => {
     const f = setup(loaded())
-    await screen.findByLabelText('Pagou: Ana')
+    await convocar('Ana')
     expect(calls(f, 'GET /api/admin/bootstrap')).toHaveLength(1)
     expect(calls(f, 'GET /api/admin/game')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
@@ -154,12 +167,13 @@ describe('rascunho e Salvar', () => {
   it('marcar e desmarcar caixas não faz requisição; Salvar manda tudo numa só', async () => {
     const saved = { ...game, paid: ['p2'], draw: { ...draw, teams: [[], []] } }
     const f = setup(loaded({ 'PUT /api/admin/game/state': { status: 200, body: saved } }))
-    fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
-    fireEvent.click(screen.getByLabelText('Pagou: Bia'))
-    fireEvent.click(screen.getByLabelText('Pagou: Bia'))
+    fireEvent.click(await convocar('Ana'))
+    fireEvent.click(screen.getByLabelText('Convocar Bia'))
+    fireEvent.click(screen.getByLabelText('Convocar Bia'))
     expect(screen.getByText('Alterações não salvas')).toBeTruthy()
     expect(puts(f)).toHaveLength(0)
     // quem foi desmarcado já saiu do time, só na tela
+    openLineup()
     expect(screen.queryByRole('button', { name: 'Travar Ana neste time' })).toBeNull()
 
     fireEvent.click(saveBtn())
@@ -176,18 +190,22 @@ describe('rascunho e Salvar', () => {
 
   it('Limpar com sorteio: confirma, esvazia o sorteio só na tela e vira rascunho', async () => {
     const f = setup(loaded())
-    await screen.findByLabelText('Pagou: Ana')
-    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Limpar tudo' }))
-    expect(await screen.findByText('Monte os times em três passos')).toBeTruthy()
-    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '0 de 2 jogadores')).toBeTruthy()
+    await convocar('Ana')
+    fireEvent.click(screen.getByRole('button', { name: 'Desmarcar todos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Desmarcar e apagar sorteio' }))
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '0 de 2 convocados para o próximo jogo'),
+    ).toBeTruthy()
+    openLineup()
+    expect(await screen.findByRole('heading', { name: 'Monte os times' })).toBeTruthy()
     expect(puts(f)).toHaveLength(0)
     expect(saveBtn()).toBeTruthy()
   })
 
   it('Sortear de novo e mover alguém não fazem requisição; só o Salvar', async () => {
     const f = setup(loaded({ 'PUT /api/admin/game/state': { status: 200, body: game } }))
-    await screen.findByLabelText('Pagou: Ana')
+    await convocar('Ana')
+    openLineup()
     fireEvent.click(screen.getByRole('button', { name: 'Sortear de novo' }))
     fireEvent.change(screen.getByRole('combobox', { name: /Mover Ana para/ }), { target: { value: 'reserves' } })
     expect(puts(f)).toHaveLength(0)
@@ -198,21 +216,21 @@ describe('rascunho e Salvar', () => {
 
   it('Descartar volta ao que está salvo, sem requisição', async () => {
     const f = setup(loaded())
-    const box = (await screen.findByLabelText('Pagou: Ana')) as HTMLInputElement
+    const box = await convocar('Ana')
     fireEvent.click(box)
     expect(box.checked).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
-    expect((screen.getByLabelText('Pagou: Ana') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText('Convocar Ana') as HTMLInputElement).checked).toBe(true)
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
     expect(puts(f)).toHaveLength(0)
   })
 
   it('desfazer a edição à mão também some com a barra', async () => {
     setup(loaded())
-    const box = await screen.findByLabelText('Pagou: Bia')
+    const box = await convocar('Bia')
     fireEvent.click(box)
     expect(saveBtn()).toBeTruthy()
-    fireEvent.click(screen.getByLabelText('Pagou: Bia'))
+    fireEvent.click(screen.getByLabelText('Convocar Bia'))
     // Bia voltou como paga, mas fora do time: ainda difere do salvo
     expect(saveBtn()).toBeTruthy()
   })
@@ -228,42 +246,42 @@ describe('rascunho e Salvar', () => {
         },
       }),
     )
-    fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
+    fireEvent.click(await convocar('Ana'))
     fireEvent.click(saveBtn())
     const saving = await screen.findByRole('button', { name: 'Salvando…' })
     expect(saving).toHaveProperty('disabled', true)
-    expect((screen.getByLabelText('Pagou: Bia') as HTMLInputElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Marcar todos' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('Convocar Bia') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Convocar todos' }) as HTMLButtonElement).disabled).toBe(true)
     release()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull())
   })
 
   it('400 mostra a mensagem do servidor e mantém o rascunho', async () => {
     setup(loaded({ 'PUT /api/admin/game/state': { status: 400, body: { error: 'Sorteio inválido' } } }))
-    fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
+    fireEvent.click(await convocar('Ana'))
     fireEvent.click(saveBtn())
     expect((await screen.findByRole('alert')).textContent).toBe('Sorteio inválido')
-    expect((screen.getByLabelText('Pagou: Ana') as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText('Convocar Ana') as HTMLInputElement).checked).toBe(false)
     expect(saveBtn().disabled).toBe(false)
   })
 
   it('401 ao salvar volta ao login', async () => {
     setup(loaded({ 'PUT /api/admin/game/state': { status: 401 } }))
-    fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
+    fireEvent.click(await convocar('Ana'))
     fireEvent.click(saveBtn())
     expect(await screen.findByLabelText('Senha')).toBeTruthy()
   })
 
   it('404 ao salvar recarrega os dados e avisa que o jogo mudou', async () => {
     const f = setup(loaded({ 'PUT /api/admin/game/state': { status: 404, body: { error: 'Não há jogo ativo' } } }))
-    fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
+    fireEvent.click(await convocar('Ana'))
     fireEvent.click(saveBtn())
     await waitFor(() => expect(calls(f, 'GET /api/admin/bootstrap')).toHaveLength(2))
   })
 
   it('409 ao salvar (outra aba salvou antes) recarrega e explica', async () => {
     const f = setup(loaded({ 'PUT /api/admin/game/state': { status: 409, body: { error: 'conflito' } } }))
-    fireEvent.click(await screen.findByLabelText('Pagou: Ana'))
+    fireEvent.click(await convocar('Ana'))
     fireEvent.click(saveBtn())
     await waitFor(() => expect(calls(f, 'GET /api/admin/bootstrap')).toHaveLength(2))
     expect((await screen.findByRole('alert')).textContent).toContain('alterado em outro lugar')
@@ -271,7 +289,7 @@ describe('rascunho e Salvar', () => {
 
   it('com edições pendentes o navegador avisa antes de sair', async () => {
     setup(loaded())
-    const box = await screen.findByLabelText('Pagou: Ana')
+    const box = await convocar('Ana')
     const ev = () => {
       const e = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(e)
@@ -284,11 +302,12 @@ describe('rascunho e Salvar', () => {
 })
 
 describe('estrutura', () => {
-  it('logado, o único h1 é "Times" e "Elenco" é h2', async () => {
+  it('logado, o único h1 é o jogo; na aba Elenco, o único h1 é "Elenco"', async () => {
     setup(authed())
-    await screen.findByText('Nenhum jogo marcado')
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Times'])
-    expect(screen.getByRole('heading', { level: 2, name: 'Elenco' })).toBeTruthy()
+    await screen.findByText('Sem data marcada')
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Sem data marcada'])
+    await openRoster()
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Elenco'])
   })
 })
 
@@ -305,7 +324,7 @@ describe('h1 único em todos os estados do administrador', () => {
     expect(h1s()).toEqual([])
   })
 
-  it('carregando os dados: um h1 "Times" só para leitores de tela', async () => {
+  it('carregando os dados: um h1 "Escalação" só para leitores de tela', async () => {
     const never = () => new Promise<Response>(() => {})
     vi.stubGlobal(
       'fetch',
@@ -316,22 +335,22 @@ describe('h1 único em todos os estados do administrador', () => {
         <App />
       </MemoryRouter>,
     )
-    await screen.findByText('Administrador')
-    expect(h1s()).toEqual(['Times'])
+    await screen.findByText('Organizador')
+    expect(h1s()).toEqual(['Escalação'])
     expect(screen.getByRole('heading', { level: 1 }).className).toContain('sr-only')
   })
 
-  it('erro ao carregar: um h1 "Times" e o alerta com "Tentar de novo"', async () => {
+  it('erro ao carregar: um h1 "Escalação" e o alerta com "Tentar de novo"', async () => {
     setup(authed({ 'GET /api/admin/game': { status: 500, body: { error: 'x' } } }))
     await screen.findByRole('alert')
-    expect(h1s()).toEqual(['Times'])
+    expect(h1s()).toEqual(['Escalação'])
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
   })
 
-  it('depois de carregar continua um só h1 (o da coluna Times)', async () => {
+  it('depois de carregar continua um só h1 (o título do jogo)', async () => {
     setup(authed())
-    await screen.findByText('Nenhum jogo marcado')
-    expect(h1s()).toEqual(['Times'])
+    await screen.findByText('Sem data marcada')
+    expect(h1s()).toEqual(['Sem data marcada'])
     expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('sr-only')
   })
 })
@@ -347,7 +366,7 @@ describe('GameBar', () => {
 
   it('marcar jogo faz POST com data e hora e mostra o cartão', async () => {
     const f = setup(authed({ 'POST /api/admin/game': { status: 201, body: GAME } }))
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     fireEvent.click(screen.getByRole('button', { name: 'Marcar jogo' }))
     expect(screen.getByText('Marcar jogo', { selector: 'span' })).toBeTruthy()
     expect(timeInput().value).toBe('19:00')
@@ -358,26 +377,29 @@ describe('GameBar', () => {
     expect(await screen.findByText('Em 5 dias')).toBeTruthy()
     const [, init] = calls(f, 'POST /api/admin/game')[0]
     expect((init as RequestInit).body).toBe('{"date":"2026-10-24","time":"20:30"}')
-    expect(screen.getByRole('button', { name: 'Alterar' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Alterar data' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Excluir' })).toBeTruthy()
   })
 
-  it('cartão mostra "Próximo jogo", dia, hora e o subtítulo do cabeçalho', async () => {
+  it('o topo mostra "Próximo jogo", o dia como h1 e a hora; o Elenco repete o dia', async () => {
     setup(authed({ 'GET /api/admin/game': { status: 200, body: GAME } }))
     expect(await screen.findByText('Próximo jogo')).toBeTruthy()
-    expect(screen.getAllByText('Sábado, 24 de outubro · 19:00').length).toBe(1)
-    expect(screen.getByRole('region', { name: 'Jogo' }).textContent).toContain('Sábado, 24 de outubro às 19:00')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sábado, 24 de outubro')
+    expect(screen.getByRole('region', { name: 'Jogo' }).textContent).toContain('às19:00')
+    await openRoster()
+    expect(screen.getByText('Sábado, 24 de outubro · 19:00')).toBeTruthy()
   })
 
-  it('sem jogo o cabeçalho diz "Sem jogo marcado"', async () => {
+  it('sem jogo o Elenco diz "Sem jogo marcado"', async () => {
     setup(authed())
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
+    await openRoster()
     expect(screen.getByText('Sem jogo marcado')).toBeTruthy()
   })
 
   it('campos vazios mostram "Preencha o dia e a hora." sem chamar a API', async () => {
     const f = setup(authed())
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     fireEvent.click(screen.getByRole('button', { name: 'Marcar jogo' }))
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Preencha o dia e a hora.')
@@ -386,7 +408,7 @@ describe('GameBar', () => {
 
   it('momento no passado (hoje, hora que já passou) é recusado no cliente', async () => {
     const f = setup(authed())
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     fireEvent.click(screen.getByRole('button', { name: 'Marcar jogo' }))
     fireEvent.change(dayInput(), { target: { value: '2026-10-19' } })
     fireEvent.change(timeInput(), { target: { value: '08:00' } })
@@ -399,7 +421,7 @@ describe('GameBar', () => {
 
   it('erro 400 do servidor aparece com role=alert', async () => {
     setup(authed({ 'POST /api/admin/game': { status: 400, body: { error: 'Já existe um jogo ativo' } } }))
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     fireEvent.click(screen.getByRole('button', { name: 'Marcar jogo' }))
     fireEvent.change(dayInput(), { target: { value: '2026-12-01' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -414,14 +436,14 @@ describe('GameBar', () => {
       }),
     )
     await screen.findByText('Próximo jogo')
-    fireEvent.click(screen.getByRole('button', { name: 'Alterar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar data' }))
     expect(screen.getByText('Alterar data do jogo')).toBeTruthy()
     expect(dayInput().value).toBe('2026-10-24')
     expect(timeInput().value).toBe('19:00')
     fireEvent.change(dayInput(), { target: { value: '2026-10-31' } })
     fireEvent.change(timeInput(), { target: { value: '08:05' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(await screen.findByText('Sábado, 31 de outubro · 08:05')).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sábado, 31 de outubro' })).toBeTruthy()
     expect((calls(f, 'PATCH /api/admin/game')[0][1] as RequestInit).body).toBe(
       '{"date":"2026-10-31","time":"08:05"}',
     )
@@ -437,10 +459,10 @@ describe('GameBar', () => {
     await screen.findByText('Próximo jogo')
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
     expect(screen.getByText('Excluir o jogo de sábado, 24/10 às 19:00?')).toBeTruthy()
-    expect(screen.getByText('Pagamentos e sorteio serão perdidos.')).toBeTruthy()
+    expect(screen.getByText('A lista de convocados e o sorteio serão perdidos.')).toBeTruthy()
     expect(calls(f, 'DELETE /api/admin/game').length).toBe(0)
     fireEvent.click(screen.getByRole('button', { name: 'Excluir data' }))
-    expect(await screen.findByText('Nenhum jogo marcado')).toBeTruthy()
+    expect(await screen.findByText('Sem data marcada')).toBeTruthy()
     expect(calls(f, 'DELETE /api/admin/game').length).toBe(1)
   })
 
@@ -456,7 +478,7 @@ describe('GameBar', () => {
   it('o campo Dia tem min = hoje em Brasília (não em UTC)', async () => {
     vi.setSystemTime(new Date('2026-10-19T02:00:00Z')) // ainda 18/10 em Brasília
     setup(authed())
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     fireEvent.click(screen.getByRole('button', { name: 'Marcar jogo' }))
     expect(dayInput().min).toBe('2026-10-18')
   })
@@ -464,13 +486,13 @@ describe('GameBar', () => {
   it('Cancelar devolve o foco a "Alterar"; Esc também', async () => {
     setup(authed({ 'GET /api/admin/game': { status: 200, body: GAME } }))
     await screen.findByText('Próximo jogo')
-    fireEvent.click(screen.getByRole('button', { name: 'Alterar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar data' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Alterar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Alterar' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Alterar data' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar data' }))
     fireEvent.keyDown(dayInput(), { key: 'Escape' })
     expect(screen.queryByLabelText('Dia')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Alterar' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Alterar data' }))
   })
 
   it('Cancelar e Esc na confirmação devolvem o foco a "Excluir"', async () => {
@@ -481,7 +503,7 @@ describe('GameBar', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Excluir' }))
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancelar' }), { key: 'Escape' })
-    expect(screen.queryByText('Pagamentos e sorteio serão perdidos.')).toBeNull()
+    expect(screen.queryByText('A lista de convocados e o sorteio serão perdidos.')).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Excluir' }))
   })
 
@@ -494,20 +516,20 @@ describe('GameBar', () => {
       }),
     )
     await screen.findByText('Próximo jogo')
-    fireEvent.click(screen.getByRole('button', { name: 'Alterar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar data' }))
     fireEvent.change(dayInput(), { target: { value: '2026-10-31' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    await screen.findByText('Sábado, 31 de outubro · 19:00')
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Alterar' }))
+    await screen.findByRole('heading', { level: 1, name: 'Sábado, 31 de outubro' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Alterar data' }))
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
     fireEvent.click(screen.getByRole('button', { name: 'Excluir data' }))
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Marcar jogo' }))
   })
 
   it('401 ao salvar volta ao login', async () => {
     setup(authed({ 'POST /api/admin/game': { status: 401 } }))
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     fireEvent.click(screen.getByRole('button', { name: 'Marcar jogo' }))
     fireEvent.change(dayInput(), { target: { value: '2026-12-01' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -533,14 +555,14 @@ describe('GameBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
     fireEvent.click(screen.getByRole('button', { name: 'Excluir data' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Falhou ao excluir')
-    expect(screen.getByText('Pagamentos e sorteio serão perdidos.')).toBeTruthy()
+    expect(screen.getByText('A lista de convocados e o sorteio serão perdidos.')).toBeTruthy()
   })
 
   it('envio duplo enquanto salva faz uma única requisição', async () => {
     let resolve!: () => void
     const gate = new Promise<void>((r) => (resolve = r))
     const f = setup(authed())
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     // substitui o POST por uma resposta que só sai quando liberada
     const original = f.getMockImplementation() as (path: string, init?: RequestInit) => Promise<Response>
     f.mockImplementation(async (path: string, init: RequestInit = {}) => {
@@ -564,6 +586,7 @@ describe('GameBar', () => {
 describe('SettingsToggle', () => {
   it('alterna e faz PATCH com o novo valor', async () => {
     const f = setup(authed({ 'PATCH /api/admin/settings': { status: 200, body: { memberSeesStars: true } } }))
+    await openRoster()
     const box = (await screen.findByLabelText('Membro vê as estrelas')) as HTMLInputElement
     await waitFor(() => expect(box.disabled).toBe(false))
     expect(box.checked).toBe(false)
@@ -574,6 +597,7 @@ describe('SettingsToggle', () => {
 
   it('reverte e mostra erro quando o PATCH falha', async () => {
     setup(authed({ 'PATCH /api/admin/settings': { status: 500, body: { error: 'Falhou' } } }))
+    await openRoster()
     const box = (await screen.findByLabelText('Membro vê as estrelas')) as HTMLInputElement
     fireEvent.click(box)
     expect((await screen.findByRole('alert')).textContent).toMatch(/Não foi possível/)
@@ -584,7 +608,7 @@ describe('SettingsToggle', () => {
 describe('sessão', () => {
   it('"Sair" chama logout e volta ao login', async () => {
     const f = setup(authed({ 'POST /api/admin/logout': { status: 200, body: { ok: true } } }))
-    await screen.findByText('Nenhum jogo marcado')
+    await screen.findByText('Sem data marcada')
     fireEvent.click(screen.getByRole('button', { name: 'Sair' }))
     expect(await screen.findByLabelText('Senha')).toBeTruthy()
     expect(calls(f, 'POST /api/admin/logout').length).toBe(1)

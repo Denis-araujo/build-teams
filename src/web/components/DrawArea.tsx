@@ -3,17 +3,20 @@ import { drawTeams } from '../../shared/draw'
 import type { DrawState, Game, Player } from '../../shared/types'
 import { outsideCount } from '../lib/drawStats'
 import { canMoveToTeam, moveToReserves, moveToTeam, sanitizeLocks, swapPlayers, teamLetter, toggleLock } from '../lib/drawEdit'
-import { BalanceCard } from './BalanceCard'
+import { Alert } from './Alert'
+import { BalanceSummary } from './BalanceCard'
 import { CopyBar } from './CopyBar'
 import { DrawModal } from './DrawModal'
+import { GameHero, heroStats } from './GameCard'
 import { Icon } from './icons'
 import { Onboarding } from './Onboarding'
-import { ReservesBar } from './ReservesBar'
-import { TeamCards } from './TeamCards'
+import { Bench, Court, TeamCards } from './TeamCards'
 
 type Props = {
-  /** Cartão do jogo: primeiro filho da coluna "Times" (v4). */
+  /** Título do jogo (GameBar): fica no topo da página, ao lado dos números (v6). */
   gameCard?: ReactNode
+  /** Vai para a aba Elenco (passo "Convoque"). */
+  onReviewRoster?(): void
   game: Game | null
   players: Player[]
   /** Edição local do sorteio: nada vai ao servidor até o Salvar da página. */
@@ -22,25 +25,19 @@ type Props = {
   externalBusy?: boolean
 }
 
-const HIGHLIGHT_TEAM = '0 0 0 2px var(--color-accent), 0 8px 24px rgba(36,54,90,0.18)'
-const HIGHLIGHT_RESERVES = '0 0 0 2px var(--color-accent)'
-
-const MOVE_SELECT =
-  'order-3 h-[26px] w-[92px] cursor-pointer rounded-sm border-0 bg-surface px-1 text-[12px] text-text shadow-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
-const LOCK_ON =
-  'M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z'
-const LOCK_OFF =
-  'M208,80H96V56a32,32,0,0,1,32-32c15.37,0,29.2,11,32.16,25.59a8,8,0,0,0,15.68-3.18C171.32,24.15,151.2,8,128,8A48.05,48.05,0,0,0,80,56V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80Zm0,128H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z'
-
+// Seletor "Mover para" compacto: um botão de 26px com ícone; o <select> transparente por cima recebe clique e teclado.
+const MOVE_WRAP =
+  'relative order-3 flex size-[26px] flex-none items-center justify-center rounded-[7px] text-lock-off hover:text-text has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-accent has-[select[aria-disabled=true]]:opacity-50'
+const MOVE_SELECT = 'absolute inset-0 size-full cursor-pointer appearance-none opacity-0 aria-disabled:cursor-not-allowed'
 const DEFAULTS = { teamCount: 2, teamSize: 6 }
 
-export function DrawArea({ gameCard, game, players, onGameChange, externalBusy = false }: Props) {
+export function DrawArea({ gameCard, onReviewRoster, game, players, onGameChange, externalBusy = false }: Props) {
   const [modalOpen, setModalOpen] = useState(false)
   const blocked = externalBusy
   const [error, setError] = useState<string | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [over, setOver] = useState<number | 'reserves' | null>(null)
-  const rootRef = useRef<HTMLElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const pendingFocus = useRef<{ id: string; control: 'lock' | 'move' } | null>(null)
 
   const draw = game?.draw ?? null
@@ -153,7 +150,6 @@ export function DrawArea({ gameCard, game, players, onGameChange, externalBusy =
       endDrag()
       if (id) moveTo(id, target)
     },
-    style: over === target ? { boxShadow: target === 'reserves' ? HIGHLIGHT_RESERVES : HIGHLIGHT_TEAM } : undefined,
   })
   const rowDrop = (targetId: string) => ({
     onDragOver: (e: DragEvent) => {
@@ -181,28 +177,31 @@ export function DrawArea({ gameCard, game, players, onGameChange, externalBusy =
   function moveSelect(p: Player, teamIndex: number) {
     const current = teamIndex < 0 ? 'reserves' : String(teamIndex)
     return (
-      <select
-        className={MOVE_SELECT}
-        aria-label={`Mover ${p.name} para`}
-        aria-disabled={blocked}
-        data-player-id={p.id}
-        data-control="move"
-        value={current}
-        onChange={(e) =>
-          moveTo(p.id, e.target.value === 'reserves' ? 'reserves' : Number(e.target.value), { id: p.id, control: 'move' })
-        }
-      >
-        {draw!.teams.map((t, i) => {
-          const full = teamIndex >= 0 && i !== teamIndex && t.length >= draw!.teamSize
-          return (
-            <option key={i} value={i} disabled={full}>
-              Time {teamLetter(i)}
-              {full ? ' (cheio)' : ''}
-            </option>
-          )
-        })}
-        <option value="reserves">Reservas</option>
-      </select>
+      <span className={MOVE_WRAP} title={`Mover ${p.name} para…`}>
+        <Icon name="shuffle" size={13} />
+        <select
+          className={MOVE_SELECT}
+          aria-label={`Mover ${p.name} para`}
+          aria-disabled={blocked}
+          data-player-id={p.id}
+          data-control="move"
+          value={current}
+          onChange={(e) =>
+            moveTo(p.id, e.target.value === 'reserves' ? 'reserves' : Number(e.target.value), { id: p.id, control: 'move' })
+          }
+        >
+          {draw!.teams.map((t, i) => {
+            const full = teamIndex >= 0 && i !== teamIndex && t.length >= draw!.teamSize
+            return (
+              <option key={i} value={i} disabled={full}>
+                Time {teamLetter(i)}
+                {full ? ' (cheio)' : ''}
+              </option>
+            )
+          })}
+          <option value="reserves">Banco</option>
+        </select>
+      </span>
     )
   }
 
@@ -212,132 +211,139 @@ export function DrawArea({ gameCard, game, players, onGameChange, externalBusy =
   const outside = draw && game ? outsideCount(game.paid, players, draw) : 0
   const cannotDraw = blocked || paidPlayers.length < config.teamCount
 
-  return (
-    <section
-      ref={rootRef}
-      className="flex min-w-0 flex-[3_1_520px] flex-col gap-5"
-      aria-label="Times"
-      aria-busy={blocked}
-    >
-      {gameCard}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="m-0 text-[32px] font-medium tracking-[-0.02em]">Times</h1>
-          {hasTeams && (
-            <span className="rounded-full bg-surface px-[10px] py-1 text-[13px] text-neutral-400 shadow-sm tabular-nums">
-              {config.teamCount} times × {config.teamSize}
-            </span>
-          )}
-        </div>
-        {hasTeams && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-ghost gap-[6px]"
-              disabled={!game || blocked}
-              aria-busy={blocked}
-              onClick={() => setModalOpen(true)}
-            >
-              <Icon name="sliders" size={15} />
-              Formato
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary gap-[6px]"
-              disabled={cannotDraw}
-              aria-busy={blocked}
-              onClick={() => runDraw(config)}
-            >
-              <Icon name="shuffle" size={15} />
-              Sortear de novo{lockedCount ? ` · ${lockedCount} ${lockedCount === 1 ? 'travado' : 'travados'}` : ''}
-            </button>
-          </div>
-        )}
-      </div>
+  const known = (ids: string[]) => ids.filter((id) => playersById.has(id))
+  const benchPlayers = (draw?.reserves ?? []).flatMap((id) => playersById.get(id) ?? [])
+  const stats = heroStats({
+    hasTeams,
+    playing: hasTeams ? known(draw!.teams.flat()).length : 0,
+    bench: benchPlayers.length,
+    convoked: paidPlayers.length,
+    total: players.length,
+    ...config,
+  })
 
-      {error && (
-        <p
-          className="m-0 rounded-sm bg-gold-tint px-3 py-2 text-[13px] text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]"
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
+  return (
+    <div ref={rootRef} className="flex flex-col gap-10" aria-busy={blocked}>
+      <GameHero stats={stats}>{gameCard}</GameHero>
+
+      {error && <Alert>{error}</Alert>}
 
       {!hasTeams || !draw ? (
-        <>
-          <Onboarding
-            marked={paidPlayers.length}
-            total={players.length}
-            hasGame={!!game}
-            busy={blocked}
-            onOpen={() => setModalOpen(true)}
-          />
-          {/* v4: a grade vazia dos times continua na coluna e soma um gap de 20px. */}
-          <div aria-hidden="true" />
-        </>
+        <Onboarding
+          marked={paidPlayers.length}
+          total={players.length}
+          teamCount={config.teamCount}
+          teamSize={config.teamSize}
+          hasGame={!!game}
+          busy={blocked}
+          onReview={() => onReviewRoster?.()}
+          onFormat={() => setModalOpen(true)}
+          onDraw={() => runDraw(config)}
+        />
       ) : (
         <>
-          <BalanceCard teams={draw.teams} ratingById={ratings} />
-          <TeamCards
-            teams={draw.teams}
-            playersById={playersById}
-            cardProps={(i) => dropTarget(i)}
-            rowProps={({ player }) => ({
-              ...draggable(player.id),
-              style: { opacity: dragId === player.id ? 0.5 : 1 },
-            })}
-            renderRowExtras={({ player, teamIndex }) => {
-              const locked = draw.locks[player.id] === teamIndex
-              return (
-                <>
-                  <button
-                    type="button"
-                    className={`order-1 flex size-[26px] flex-none cursor-pointer items-center justify-center rounded-sm border-0 p-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${
-                      locked ? 'bg-gold-tint text-gold-ink' : 'bg-transparent text-neutral-600'
-                    }`}
-                    aria-pressed={locked}
-                    aria-label={locked ? `Destravar ${player.name}` : `Travar ${player.name} neste time`}
-                    aria-disabled={blocked}
-                    data-player-id={player.id}
-                    data-control="lock"
-                    title={locked ? `Destravar ${player.name}` : `Travar ${player.name} neste time`}
-                    onClick={() => persist(() => toggleLock(draw, player.id), { id: player.id, control: 'lock' })}
-                  >
-                    <svg viewBox="0 0 256 256" width="14" height="14" aria-hidden="true">
-                      <path fill="currentColor" d={locked ? LOCK_ON : LOCK_OFF} />
-                    </svg>
-                  </button>
-                  {moveSelect(player, teamIndex)}
-                </>
-              )
-            }}
-          />
-          <ReservesBar
-            reserves={draw.reserves}
-            playersById={playersById}
-            showEmpty={dragId !== null}
-            barProps={dropTarget('reserves')}
-            chipProps={(p) => ({ ...draggable(p.id), style: { opacity: dragId === p.id ? 0.5 : 1 } })}
-            renderChipExtras={(p) => moveSelect(p, -1)}
-          />
+          <section aria-labelledby="court-title" className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[10px]">
+                <h2 id="court-title" className="m-0 text-[22px] font-semibold tracking-[-0.025em]">
+                  Quadra
+                </h2>
+                <BalanceSummary teams={draw.teams} ratingById={ratings} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-secondary h-9 px-[14px]"
+                  disabled={!game || blocked}
+                  aria-busy={blocked}
+                  onClick={() => setModalOpen(true)}
+                >
+                  <Icon name="sliders" size={14} />
+                  Formato
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary h-9 bg-surface px-4"
+                  disabled={cannotDraw}
+                  aria-busy={blocked}
+                  onClick={() => runDraw(config)}
+                >
+                  <Icon name="shuffle" size={14} />
+                  Sortear de novo{lockedCount ? ` · ${lockedCount} ${lockedCount === 1 ? 'travado' : 'travados'}` : ''}
+                </button>
+              </div>
+            </div>
+
+            <Court teams={draw.teams} ratingById={ratings} showBalance>
+              <TeamCards
+                teams={draw.teams}
+                playersById={playersById}
+                dropIndex={typeof over === 'number' ? over : null}
+                emptyHint
+                cardProps={(i) => dropTarget(i)}
+                rowProps={({ player }) => ({
+                  ...draggable(player.id),
+                  style: { opacity: dragId === player.id ? 0.5 : 1 },
+                })}
+                renderRowExtras={({ player, teamIndex }) => {
+                  const locked = draw.locks[player.id] === teamIndex
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        className={`order-1 flex size-[26px] flex-none cursor-pointer items-center justify-center rounded-[7px] border-0 p-0 hover:text-text aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${
+                          locked ? 'bg-acc-tint text-acc-ink' : 'bg-transparent text-lock-off'
+                        }`}
+                        aria-pressed={locked}
+                        aria-label={locked ? `Destravar ${player.name}` : `Travar ${player.name} neste time`}
+                        aria-disabled={blocked}
+                        data-player-id={player.id}
+                        data-control="lock"
+                        title={locked ? `Destravar ${player.name}` : `Travar ${player.name} neste time`}
+                        onClick={() => persist(() => toggleLock(draw, player.id), { id: player.id, control: 'lock' })}
+                      >
+                        <Icon name={locked ? 'lockOn' : 'lockOff'} size={13} />
+                      </button>
+                      {moveSelect(player, teamIndex)}
+                    </>
+                  )
+                }}
+              />
+              <Bench
+                reserves={benchPlayers}
+                showEmpty={dragId !== null}
+                highlighted={over === 'reserves'}
+                barProps={dropTarget('reserves')}
+                chipProps={(p) => ({ ...draggable(p.id), style: { opacity: dragId === p.id ? 0.5 : 1 } })}
+                renderChipExtras={(p) => moveSelect(p, -1)}
+              />
+            </Court>
+
+            <div className="flex flex-wrap gap-x-[22px] gap-y-2 px-1 text-[12px] text-faint">
+              <span className="flex items-center gap-[6px]">
+                <Icon name="grip" size={13} />
+                Arraste para trocar de time ou mandar para o banco
+              </span>
+              <span className="flex items-center gap-[6px]">
+                <Icon name="lock" size={13} />
+                Cadeado mantém o jogador no time ao sortear de novo
+              </span>
+              {outside > 0 && (
+                <span className="font-medium text-gold-ink">
+                  {outside} {outside === 1 ? 'convocado ficou' : 'convocados ficaram'} de fora — sorteie de novo para incluir.
+                </span>
+              )}
+            </div>
+          </section>
+
           {game && hasPlaced && (
             <CopyBar
               date={game.date}
               time={game.time}
               teams={draw.teams.map((t) => t.flatMap((id) => playersById.get(id) ?? []))}
-              reserves={draw.reserves.flatMap((id) => playersById.get(id) ?? [])}
+              reserves={benchPlayers}
             />
           )}
-          <div className="flex flex-wrap gap-x-[18px] gap-y-[6px] text-[12px] text-neutral-500">
-            <span>Arraste para trocar de time</span>
-            <span>Cadeado mantém o jogador no time ao sortear de novo</span>
-            {outside > 0 && (
-              <span className="text-gold-ink">
-                {outside} {outside === 1 ? 'jogador ficou' : 'jogadores ficaram'} de fora — sorteie de novo para incluir.
-              </span>
-            )}
-          </div>
         </>
       )}
 
@@ -354,6 +360,6 @@ export function DrawArea({ gameCard, game, players, onGameChange, externalBusy =
           runDraw(cfg)
         }}
       />
-    </section>
+    </div>
   )
 }

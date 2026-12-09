@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api, HttpError, UnauthorizedError } from '../api'
 import type { Game, Player } from '../../shared/types'
+import { formatDayLabel } from '../format'
 import { emptiedDraw, withoutPlayer } from '../lib/drawEdit'
+import { Alert } from './Alert'
+import { HERO_TITLE } from './GameCard'
+import { Icon } from './icons'
 import { formatRating, StarRating } from './StarRating'
 
 type Props = {
@@ -13,7 +17,7 @@ type Props = {
   /** O servidor arquivou um jogador e devolveu o jogo ativo atualizado (ou null). */
   onPlayerArchived?(game: Game | null, playerId: string): void
   onUnauthorized: () => void
-  /** Rodapé do card (ex.: a configuração "Membro vê as estrelas"). */
+  /** Rodapé da lista (ex.: a configuração "Membro vê as estrelas"). */
   footer?: ReactNode
   /** O rascunho está sendo salvo: bloqueia as edições. */
   externalBusy?: boolean
@@ -59,20 +63,33 @@ function PlayerRow(props: {
     if (!name || !(await onRename(name))) setDraft(player.name)
   }
 
+  const dim = hasGame && !paid
   return (
-    <div className={`flex items-center gap-[10px] px-[10px] py-[6px] rounded-sm hover:bg-bg ${hasGame && !paid ? 'opacity-[0.45]' : 'opacity-100'}`}
-      data-testid={`player-${player.id}`}>
+    <div
+      className="flex min-h-[54px] items-center gap-[14px] pr-4 pl-[22px] shadow-[inset_0_-1px_0_var(--line),-1px_0_0_var(--line)] transition-[background] duration-[120ms] hover:bg-bg"
+      data-testid={`player-${player.id}`}
+    >
       <input
         type="checkbox"
-        className="size-4 accent-[var(--navy)] cursor-pointer m-0 flex-none disabled:cursor-not-allowed"
-        aria-label={`Pagou: ${player.name}`}
+        className="m-0 size-[17px] flex-none cursor-pointer accent-accent disabled:cursor-not-allowed"
+        aria-label={`Convocar ${player.name}`}
         checked={paid}
         disabled={!hasGame || disabled}
         title={hasGame ? undefined : 'Cadastre a data do jogo primeiro'}
         onChange={(e) => onTogglePaid(e.target.checked)}
       />
+      <span
+        aria-hidden="true"
+        className={`flex size-8 flex-none items-center justify-center rounded-full text-[13px] font-semibold transition-[background] duration-150 ${
+          dim ? 'bg-line text-faint' : 'bg-acc-tint text-acc-ink'
+        }`}
+      >
+        {player.name.trim().charAt(0).toUpperCase()}
+      </span>
       <input
-        className="flex-1 min-w-0 bg-transparent border-0 text-text text-[14px] py-1 px-0 font-[inherit]"
+        className={`-ml-2 min-w-0 flex-1 rounded-md border-0 bg-transparent px-2 py-[6px] font-[inherit] text-[15px] font-medium focus:bg-surface focus:shadow-[inset_0_0_0_1px_var(--acc-line)] ${
+          dim ? 'text-faint' : 'text-text'
+        }`}
         aria-label={`Nome de ${player.name}`}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -82,22 +99,18 @@ function PlayerRow(props: {
           else if (e.key === 'Escape') setDraft(player.name)
         }}
       />
-      <StarRating value={player.rating} onChange={onRate} size={18} />
-      <span className="w-[26px] text-right text-[13px] font-medium text-gold-ink tabular-nums flex-none">
-        {formatRating(player.rating)}
+      <span className={`flex flex-none items-center gap-[14px] ${dim ? 'opacity-45' : ''}`}>
+        <StarRating value={player.rating} onChange={onRate} size={18} />
+        <span className="w-6 text-right text-[13px] font-semibold text-gold-ink tabular-nums">{formatRating(player.rating)}</span>
       </span>
       <button
         type="button"
-        className="btn btn-ghost btn-icon w-[26px] h-[26px] text-neutral-500 flex-none"
+        className="btn btn-icon size-7 flex-none rounded-md text-faint hover:bg-line hover:text-text"
         aria-label={`Remover ${player.name}`}
+        title="Remover do elenco"
         onClick={onRemove}
       >
-        <svg viewBox="0 0 256 256" width="13" height="13" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"
-          />
-        </svg>
+        <Icon name="trash" size={13} />
       </button>
     </div>
   )
@@ -244,141 +257,135 @@ export function PlayersPanel({
   const paidSet = new Set(game?.paid ?? [])
   const paidCount = players.filter((p) => paidSet.has(p.id)).length
 
+  const noGameTitle = game ? undefined : 'Cadastre a data do jogo primeiro'
+
   return (
-    <section
-      aria-label="Elenco"
-      className="flex-[1_1_320px] max-w-[400px] min-w-0 flex flex-col bg-surface rounded-lg shadow-sm overflow-hidden"
-    >
-      <div className="pt-[18px] px-[18px] pb-[14px] flex flex-col gap-[14px]">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="m-0 text-[20px] font-medium tracking-[-0.01em]">Elenco</h2>
-          <span className="text-[13px] text-neutral-400 tabular-nums">
-            <strong className="font-medium text-text">{paidCount}</strong> de {players.length} jogadores
+    <section aria-label="Elenco" className="flex flex-col gap-[28px]">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="flex flex-col gap-[10px]">
+          <span className="text-[12px] font-medium tracking-[0.08em] text-faint uppercase">
+            {game ? formatDayLabel(game.date, game.time) : 'Sem jogo marcado'}
+          </span>
+          <h1 className={HERO_TITLE}>Elenco</h1>
+          <span className="text-[15px] text-muted">
+            <strong className="font-semibold text-text tabular-nums">{paidCount}</strong> de {players.length} convocados para o
+            próximo jogo
           </span>
         </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn btn-secondary h-9 px-[14px]"
+            disabled={!game || externalBusy}
+            ref={allBtn}
+            aria-busy={externalBusy || undefined}
+            title={noGameTitle}
+            onClick={() => setAll(true)}
+          >
+            Convocar todos
+          </button>
+          <button
+            ref={clearBtn}
+            type="button"
+            className="btn btn-secondary h-9 px-[14px]"
+            disabled={!game || externalBusy}
+            aria-busy={externalBusy || undefined}
+            title={noGameTitle}
+            onClick={clearAll}
+          >
+            Desmarcar todos
+          </button>
+        </div>
+      </div>
 
-        <form
-          aria-label="Novo jogador"
-          onSubmit={(e) => void add(e)}
-          className="flex flex-col gap-[10px] p-3 rounded-md bg-bg"
+      {confirmingClear && (
+        <div
+          role="group"
+          aria-label="Confirmar desmarcar todos"
+          className="flex max-w-[560px] flex-col gap-[14px] rounded-xl bg-surface p-5 shadow-md"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setConfirmingFor(null)
+              clearBtn.current?.focus()
+            }
+          }}
         >
-          <label className="flex flex-col gap-1 text-[12px] text-neutral-500">
-            <span className="sr-only">Nome do jogador</span>
-            <input className="input w-full box-border bg-surface" placeholder="Nome do novo jogador" value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <div className="flex items-center justify-between gap-[10px]">
-            <div className="flex items-center gap-2">
-              <StarRating value={rating} onChange={setRating} size={22} />
-              <span className="text-[14px] font-medium text-gold-ink tabular-nums min-w-[24px]">
-                {formatRating(rating)}
-              </span>
-            </div>
-            <button className="btn btn-primary gap-[6px]" type="submit" disabled={adding || !name.trim()}>
-              <svg viewBox="0 0 256 256" width="14" height="14" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"
-                />
-              </svg>
-              Adicionar
-            </button>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[17px] font-semibold tracking-[-0.015em]">Desmarcar todos?</span>
+            <span className="text-[14px] text-muted">O sorteio será apagado.</span>
           </div>
-          <span className="text-[12px] text-neutral-400 text-pretty">
-            Clique na metade esquerda de uma estrela para dar meia.
-          </span>
-        </form>
-
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] tracking-[0.06em] uppercase text-neutral-500">Quem vai jogar</span>
-          <div className="flex gap-0.5">
+          <div className="flex gap-2">
             <button
+              ref={cancelBtn}
               type="button"
-              className="btn btn-ghost text-[12px] px-2 py-1"
-              disabled={!game || externalBusy}
-              ref={allBtn}
-              aria-busy={externalBusy || undefined}
-              title={game ? undefined : 'Cadastre a data do jogo primeiro'}
-              onClick={() => setAll(true)}
-            >
-              Marcar todos
-            </button>
-            <button
-              ref={clearBtn}
-              type="button"
-              className="btn btn-ghost text-[12px] px-2 py-1"
-              disabled={!game || externalBusy}
-              aria-busy={externalBusy || undefined}
-              title={game ? undefined : 'Cadastre a data do jogo primeiro'}
-              onClick={clearAll}
-            >
-              Limpar
-            </button>
-          </div>
-        </div>
-
-        {confirmingClear && (
-          <div
-            role="group"
-            aria-label="Confirmar limpeza"
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
+              className="btn btn-secondary h-9 px-[14px]"
+              onClick={() => {
                 setConfirmingFor(null)
                 clearBtn.current?.focus()
-              }
-            }}
-          >
-            <div className="flex flex-col gap-[3px]">
-              <span className="text-[15px] font-medium">Limpar pagamentos?</span>
-              <span className="text-[13px] text-neutral-400">O sorteio será apagado.</span>
-            </div>
-            <div className="flex gap-[6px]">
-              <button
-                ref={cancelBtn}
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  setConfirmingFor(null)
-                  clearBtn.current?.focus()
-                }}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={externalBusy}
-                onClick={() => setAll(false, true)}
-              >
-                Limpar tudo
-              </button>
-            </div>
+              }}
+            >
+              Cancelar
+            </button>
+            <button type="button" className="btn btn-primary h-9 px-[14px]" disabled={externalBusy} onClick={() => setAll(false, true)}>
+              Desmarcar e apagar sorteio
+            </button>
           </div>
-        )}
+        </div>
+      )}
 
-        {error && (
-          <p className="m-0 px-3 py-2 rounded-sm bg-gold-tint text-gold-ink text-[13px] shadow-[inset_0_0_0_1px_var(--gold-soft)]" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+      {error && <Alert>{error}</Alert>}
 
-      <div className="flex flex-col px-2 pb-2">
-        {players.map((p) => (
-          <PlayerRow
-            key={p.id}
-            player={p}
-            paid={paidSet.has(p.id)}
-            hasGame={game !== null}
-            disabled={externalBusy}
-            onTogglePaid={(paid) => togglePaid(p.id, paid)}
-            onRename={(n) => update(p.id, { name: n })}
-            onRate={(r) => void update(p.id, { rating: r })}
-            onRemove={() => void remove(p)}
-          />
-        ))}
+      <form
+        aria-label="Novo jogador"
+        onSubmit={(e) => void add(e)}
+        className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-surface py-[10px] pr-[10px] pl-[18px] shadow-md"
+      >
+        <Icon name="userPlus" size={18} className="flex-none text-faint" />
+        <input
+          className="h-[40px] min-w-0 flex-[1_1_200px] border-0 bg-transparent font-[inherit] text-[15px] text-text focus-visible:outline-none"
+          aria-label="Nome do novo jogador"
+          placeholder="Nome do novo jogador"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <div className="flex items-center gap-[10px] px-1">
+          <StarRating value={rating} onChange={setRating} size={22} />
+          <span className="min-w-6 text-[14px] font-semibold text-gold-ink tabular-nums">{formatRating(rating)}</span>
+        </div>
+        <button className="btn btn-primary h-[40px] px-[18px]" type="submit" disabled={adding || !name.trim()}>
+          Adicionar
+        </button>
+      </form>
+
+      <div className="overflow-hidden rounded-2xl bg-surface shadow-md">
+        <div className="flex items-center gap-[14px] px-[22px] py-3 text-[11px] font-medium tracking-[0.08em] text-faint uppercase shadow-[inset_0_-1px_0_var(--line)]">
+          <span className="flex-1">Jogador</span>
+          <span>Nível</span>
+        </div>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,520px),1fr))]">
+          {players.map((p) => (
+            <PlayerRow
+              key={p.id}
+              player={p}
+              paid={paidSet.has(p.id)}
+              hasGame={game !== null}
+              disabled={externalBusy}
+              onTogglePaid={(paid) => togglePaid(p.id, paid)}
+              onRename={(n) => update(p.id, { name: n })}
+              onRate={(r) => void update(p.id, { rating: r })}
+              onRemove={() => void remove(p)}
+            />
+          ))}
+        </div>
+        {players.length === 0 && (
+          <p className="m-0 px-[22px] py-8 text-center text-[14px] text-muted">Ninguém no elenco ainda. Adicione o primeiro jogador acima.</p>
+        )}
+        <div className="px-[22px] py-3 text-[12px] text-faint">
+          {game ? 'Marque quem vai jogar.' : 'Cadastre a data do jogo para marcar quem vai jogar.'} Para dar meia estrela, clique na
+          metade esquerda.
+        </div>
+        {footer}
       </div>
-      {footer}
     </section>
   )
 }

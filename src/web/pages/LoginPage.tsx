@@ -1,5 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { api, HttpError, UnauthorizedError } from '../api'
+import { Alert } from '../components/Alert'
+import { PAGE_X } from '../components/SiteHeader'
+import { ICONS } from '../components/icons'
+
+const FEATURES = [
+  { icon: ICONS.star, tone: 'text-gold-ink', title: 'Notas de 0,5 a 5 estrelas', rest: 'para cada jogador' },
+  { icon: ICONS.shuffle, tone: 'text-acc-ink', title: 'Sorteio equilibrado', rest: 'com cadeado e ajuste manual' },
+  { icon: ICONS.chat, tone: 'text-muted', title: 'Escalação pronta', rest: 'para colar no grupo' },
+]
 
 function loginError(e: unknown): string {
   if (e instanceof UnauthorizedError) return 'Senha incorreta.'
@@ -30,34 +39,56 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
   }
 
   return (
-    <div className="flex items-center justify-center px-5 py-12 min-h-[calc(100vh-66px)] box-border">
+    <div className={`${PAGE_X} flex min-h-[calc(100vh-61px)] flex-wrap items-center gap-x-[clamp(32px,6vw,96px)] gap-y-12 py-[clamp(32px,6vw,80px)]`}>
+      <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-[28px]">
+        <div className="flex flex-col gap-4">
+          <span className="text-[12px] font-medium tracking-[0.08em] text-acc-ink uppercase">Escalação · Vôlei</span>
+          <h1 className="m-0 max-w-[560px] text-[clamp(34px,5vw,56px)] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">
+            Times parelhos, toda semana.
+          </h1>
+          <p className="m-0 max-w-[440px] text-[16px] text-muted text-pretty">
+            Convoque o elenco, dê estrelas a cada jogador e sorteie times equilibrados em segundos.
+          </p>
+        </div>
+        <ul className="m-0 flex max-w-[440px] list-none flex-col gap-[14px] p-0">
+          {FEATURES.map((f) => (
+            <li key={f.title} className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className={`flex size-8 flex-none items-center justify-center rounded-[9px] bg-surface shadow-sm ${f.tone}`}
+              >
+                <svg viewBox="0 0 256 256" width="15" height="15">
+                  <path fill="currentColor" d={f.icon} />
+                </svg>
+              </span>
+              <span className="text-[14px] text-muted">
+                <span className="font-medium text-text">{f.title}</span> {f.rest}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
       <form
-        className="w-full max-w-[380px] bg-surface rounded-lg shadow-md p-[28px] flex flex-col gap-[18px] box-border"
+        className="box-border flex min-w-0 flex-[0_1_400px] flex-col gap-[18px] rounded-2xl bg-surface p-[28px] shadow-lg"
         onSubmit={submit}
       >
-        <div className="flex flex-col gap-[6px]">
-          <h1 className="m-0 text-[24px] font-medium tracking-[-0.01em]">Entrar como administrador</h1>
-          <span className="text-[14px] text-neutral-400 text-pretty">Só o organizador convoca, dá estrelas e sorteia os times.</span>
+        <div className="flex flex-col gap-1">
+          <h2 className="m-0 text-[20px] font-semibold tracking-[-0.02em]">Entrar como organizador</h2>
+          <span className="text-[14px] text-muted">Só o organizador convoca, dá estrelas e sorteia.</span>
         </div>
-        <label className="flex flex-col gap-[6px] text-[13px] text-neutral-400">
+        <label className="flex flex-col gap-[6px] text-[13px] font-medium text-text">
           Senha
           <input
-            className="input w-full box-border bg-bg border border-line text-text"
+            className="input h-[44px] border-line-2 bg-bg text-[15px]"
             type="password"
             autoComplete="current-password"
+            placeholder="Digite a senha"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error && (
-          <p
-            className="m-0 text-[13px] px-3 py-2 rounded-sm bg-gold-tint text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
-        <button className="btn btn-primary w-full mt-[5.6px] px-4 py-[10px]" type="submit" disabled={submitting || !password}>
+        {error && <Alert>{error}</Alert>}
+        <button className="btn btn-primary h-[44px] w-full text-[15px]" type="submit" disabled={submitting || !password}>
           Entrar
         </button>
       </form>

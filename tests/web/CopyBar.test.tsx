@@ -33,9 +33,9 @@ describe('CopyBar', () => {
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     mount()
-    expect((screen.getByLabelText('Incluir estrelas') as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText('Incluir estrelas de cada jogador') as HTMLInputElement).checked).toBe(false)
     fireEvent.click(copyBtn())
-    await screen.findByRole('button', { name: 'Copiado ✓' })
+    await screen.findByRole('button', { name: 'Copiado' })
     expect(writeText).toHaveBeenCalledWith(WITHOUT)
   })
 
@@ -44,7 +44,7 @@ describe('CopyBar', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     mount('19:00')
     fireEvent.click(copyBtn())
-    await screen.findByRole('button', { name: 'Copiado ✓' })
+    await screen.findByRole('button', { name: 'Copiado' })
     const text = (writeText.mock.calls[0] as unknown[])[0] as string
     expect(text.split('\n')[1]).toBe('Sábado, 24/10 às 19:00 · 3 jogadores')
     cleanup()
@@ -52,7 +52,7 @@ describe('CopyBar', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: again } })
     mount()
     fireEvent.click(copyBtn())
-    await screen.findByRole('button', { name: 'Copiado ✓' })
+    await screen.findByRole('button', { name: 'Copiado' })
     expect(again).toHaveBeenCalledWith(WITHOUT)
   })
 
@@ -60,9 +60,9 @@ describe('CopyBar', () => {
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     mount()
-    fireEvent.click(screen.getByLabelText('Incluir estrelas'))
+    fireEvent.click(screen.getByLabelText('Incluir estrelas de cada jogador'))
     fireEvent.click(copyBtn())
-    await screen.findByRole('button', { name: 'Copiado ✓' })
+    await screen.findByRole('button', { name: 'Copiado' })
     expect((writeText.mock.calls[0] as unknown[])[0]).toBe(WITH)
     expect(WITH).toBe(buildWhatsAppText({ date: '2026-10-24', teams, reserves, includeStars: true }))
   })
@@ -74,53 +74,62 @@ describe('CopyBar', () => {
     await act(async () => {
       fireEvent.click(copyBtn())
     })
-    expect(screen.getByRole('button', { name: 'Copiado ✓' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copiado' })).toBeTruthy()
     act(() => {
       vi.advanceTimersByTime(1999)
     })
-    expect(screen.getByRole('button', { name: 'Copiado ✓' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copiado' })).toBeTruthy()
     act(() => {
       vi.advanceTimersByTime(2)
     })
     expect(screen.getByRole('button', { name: 'Copiar escalação' })).toBeTruthy()
   })
 
-  it('clipboard rejeitando mostra o texto numa textarea somente leitura', async () => {
+  it('a prévia ao vivo é uma textarea somente leitura com o texto e acompanha "Incluir estrelas"', async () => {
+    vi.stubGlobal('navigator', {})
+    mount()
+    const ta = await findArea()
+    expect(ta.readOnly).toBe(true)
+    expect(ta.getAttribute('aria-label')).toBe('Prévia da mensagem')
+    expect(ta.value).toBe(WITHOUT)
+    fireEvent.click(screen.getByLabelText('Incluir estrelas de cada jogador'))
+    expect(ta.value).toBe(WITH)
+  })
+
+  it('clipboard rejeitando avisa para selecionar a prévia', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('no'))) } })
     mount()
+    expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.click(copyBtn())
-    const ta = await findArea()
-    expect(ta.tagName).toBe('TEXTAREA')
-    expect(ta.readOnly).toBe(true)
-    expect(ta.value).toBe(WITHOUT)
-    expect(screen.getByText('Copie o texto acima manualmente')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Não deu para copiar sozinho — clique na prévia para selecionar tudo.',
+    )
   })
 
-  it('sem navigator.clipboard mostra a textarea', async () => {
+  it('sem navigator.clipboard também avisa', async () => {
     vi.stubGlobal('navigator', {})
     mount()
     fireEvent.click(copyBtn())
-    const ta = await findArea()
-    expect(ta.readOnly).toBe(true)
-    expect(ta.value).toBe(WITHOUT)
+    expect(await screen.findByRole('alert')).toBeTruthy()
   })
 
-  it('trocar os times atualiza o texto do fallback', async () => {
+  it('trocar os times atualiza a prévia', async () => {
     vi.stubGlobal('navigator', {})
     const view = render(<CopyBar date="2026-10-24" teams={teams} reserves={reserves} />)
-    fireEvent.click(copyBtn())
     expect((await findArea()).value).toBe(WITHOUT)
     view.rerender(<CopyBar date="2026-10-24" teams={[[teams[0][0]]]} reserves={[]} />)
     expect((await findArea()).value).toBe('🏐 *Escalação · Vôlei*\nSábado, 24/10 · 1 jogador\n\n*Time A*\n1. Ana')
   })
 
-  it('focar a textarea seleciona tudo', async () => {
+  it('focar ou clicar na prévia seleciona tudo', async () => {
     vi.stubGlobal('navigator', {})
     mount()
-    fireEvent.click(copyBtn())
     const ta = await findArea()
     fireEvent.focus(ta)
     expect(ta.selectionStart).toBe(0)
+    expect(ta.selectionEnd).toBe(WITHOUT.length)
+    ta.setSelectionRange(0, 0)
+    fireEvent.click(ta)
     expect(ta.selectionEnd).toBe(WITHOUT.length)
   })
 

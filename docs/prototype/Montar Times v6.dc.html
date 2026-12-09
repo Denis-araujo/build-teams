@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/nocturne-54162b6c-d9e4-4739-96f3-e62590623326/styles.css">
+<script src="_ds/nocturne-54162b6c-d9e4-4739-96f3-e62590623326/_ds_bundle.js"></script>
+<script src="./image-slot.js"></script>
+<style>
+body{margin:0;background:#f4f5fa;color:#24262c;font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+a{color:#5d5294}a:hover{color:#2b2741}
+::selection{background:#e4e0fb}
+</style>
+</helmet>
+<div style="{{ themeVars }}">
+<div style="min-height:100vh;color:var(--color-text);background:var(--color-bg);font-size:14px;line-height:1.5;">
+
+  <header style="position:sticky;top:0;z-index:30;background:color-mix(in srgb, var(--color-bg) 84%, transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);">
+    <div style="max-width:1240px;margin:0 auto;padding:0 clamp(16px, 4vw, 40px);height:60px;display:flex;align-items:center;gap:clamp(12px, 3vw, 32px);">
+      <div style="display:flex;align-items:center;gap:10px;flex:none;">
+        <div style="width:30px;height:30px;border-radius:9px;background:var(--color-text);display:flex;align-items:center;justify-content:center;">
+          <svg viewBox="0 0 256 256" width="15" height="15" style="color:var(--gold);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.490,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg>
+        </div>
+        <span style="font-size:15px;font-weight:600;letter-spacing:-0.02em;">Escalação</span>
+      </div>
+      <sc-if value="{{ showTabs }}" hint-placeholder-val="{{ false }}">
+        <nav style="display:flex;align-self:stretch;gap:4px;">
+          <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="2">
+            <button onClick="{{ tb.go }}" aria-current="{{ tb.current }}" style="position:relative;display:flex;align-items:center;gap:8px;height:100%;padding:0 10px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;cursor:pointer;color:{{ tb.color }};box-shadow:{{ tb.line }};" style-hover="color:var(--color-text);">
+              {{ tb.label }}
+              <sc-if value="{{ tb.hasCount }}" hint-placeholder-val="{{ false }}">
+                <span style="font-size:11px;font-weight:500;padding:1px 7px;border-radius:999px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums;">{{ tb.count }}</span>
+              </sc-if>
+            </button>
+          </sc-for>
+        </nav>
+      </sc-if>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:10px;flex:none;">
+        <span style="display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;color:var(--muted);background:var(--color-surface);box-shadow:var(--shadow-sm);">
+          <span style="width:6px;height:6px;border-radius:999px;background:var(--color-accent);"></span>
+          {{ roleLabel }}
+        </span>
+        <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}">
+          <button class="btn btn-secondary" onClick="{{ logout }}" style="height:30px;padding:0 10px;font-size:13px;color:var(--muted);">
+            <svg viewBox="0 0 256 256" width="14" height="14"><path fill="currentColor" d="M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z"></path></svg>
+            Sair
+          </button>
+        </sc-if>
+      </div>
+    </div>
+    <div style="height:1px;background:linear-gradient(to right, transparent, var(--line-2) 48px, var(--line-2) calc(100% - 48px), transparent);"></div>
+  </header>
+
+  <sc-if value="{{ showLogin }}" hint-placeholder-val="{{ false }}">
+  <div style="max-width:1240px;margin:0 auto;min-height:calc(100vh - 61px);box-sizing:border-box;padding:clamp(32px, 6vw, 80px) clamp(16px, 4vw, 40px);display:flex;flex-wrap:wrap;align-items:center;gap:48px clamp(32px, 6vw, 96px);">
+    <div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:28px;">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--acc-ink);">Escalação · Vôlei</span>
+        <h1 style="margin:0;font-size:clamp(34px, 5vw, 56px);font-weight:600;letter-spacing:-0.035em;line-height:1.02;text-wrap:balance;max-width:560px;">Times parelhos, toda semana.</h1>
+        <p style="margin:0;font-size:16px;color:var(--muted);max-width:440px;text-wrap:pretty;">Convoque o elenco, dê estrelas a cada jogador e sorteie times equilibrados em segundos.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;max-width:440px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="width:32px;height:32px;border-radius:9px;background:var(--color-surface);box-shadow:var(--shadow-sm);display:flex;align-items:center;justify-content:center;color:var(--gold-ink);flex:none;"><svg viewBox="0 0 256 256" width="15" height="15"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg></span>
+          <span style="font-size:14px;color:var(--muted);"><span style="color:var(--color-text);font-weight:500;">Notas de 0,5 a 5 estrelas</span> para cada jogador</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="width:32px;height:32px;border-radius:9px;background:var(--color-surface);box-shadow:var(--shadow-sm);display:flex;align-items:center;justify-content:center;color:var(--acc-ink);flex:none;"><svg viewBox="0 0 256 256" width="15" height="15"><path fill="currentColor" d="M237.66,178.34a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L212.69,192H200.94a72.12,72.12,0,0,1-58.59-30.15l-41.72-58.4A56.1,56.1,0,0,0,55.06,80H32a8,8,0,0,1,0-16H55.06a72.12,72.12,0,0,1,58.59,30.15l41.72,58.4A56.1,56.1,0,0,0,200.94,176h11.75l-10.35-10.34a8,8,0,0,1,11.32-11.32Z"></path></svg></span>
+          <span style="font-size:14px;color:var(--muted);"><span style="color:var(--color-text);font-weight:500;">Sorteio equilibrado</span> com cadeado e ajuste manual</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="width:32px;height:32px;border-radius:9px;background:var(--color-surface);box-shadow:var(--shadow-sm);display:flex;align-items:center;justify-content:center;color:var(--muted);flex:none;"><svg viewBox="0 0 256 256" width="15" height="15"><path fill="currentColor" d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"></path></svg></span>
+          <span style="font-size:14px;color:var(--muted);"><span style="color:var(--color-text);font-weight:500;">Escalação pronta</span> para colar no grupo</span>
+        </div>
+      </div>
+    </div>
+    <form onSubmit="{{ login }}" style="flex:0 1 400px;min-width:0;display:flex;flex-direction:column;gap:18px;padding:28px;border-radius:18px;background:var(--color-surface);box-shadow:var(--shadow-lg);box-sizing:border-box;">
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">Entrar como organizador</h2>
+        <span style="font-size:14px;color:var(--muted);">Só o organizador convoca, dá estrelas e sorteia.</span>
+      </div>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--color-text);">
+        Senha
+        <input class="input" type="password" autocomplete="current-password" placeholder="Digite a senha" value="{{ loginPass }}" onChange="{{ onLoginPass }}" style="height:44px;font-size:15px;background:var(--color-bg);border-color:var(--line-2);">
+      </label>
+      <sc-if value="{{ hasLoginError }}" hint-placeholder-val="{{ false }}">
+        <span role="alert" style="display:flex;align-items:center;gap:8px;font-size:13px;padding:9px 12px;border-radius:10px;background:var(--gold-tint);color:var(--gold-ink);box-shadow:inset 0 0 0 1px var(--gold-line);">
+          <svg viewBox="0 0 256 256" width="14" height="14"><path fill="currentColor" d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z"></path></svg>
+          {{ loginError }}
+        </span>
+      </sc-if>
+      <button class="btn btn-primary" type="submit" disabled="{{ loginDisabled }}" style="height:44px;width:100%;font-size:15px;">Entrar</button>
+      <span style="font-size:12px;color:var(--faint);padding-top:14px;box-shadow:inset 0 1px 0 var(--line);">Demonstração · senha <span style="font-family:ui-monospace, monospace;padding:1px 6px;border-radius:5px;background:var(--line);color:var(--color-text);">1234</span></span>
+    </form>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ memberNoPlayers }}" hint-placeholder-val="{{ false }}">
+  <div style="display:flex;align-items:center;justify-content:center;padding:56px 20px;min-height:calc(100vh - 61px);box-sizing:border-box;">
+    <div style="width:100%;max-width:540px;display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+      <div style="width:100%;max-width:400px;aspect-ratio:4 / 3;border-radius:18px;box-shadow:var(--shadow-lg);">
+        <image-slot id="membro-elenco-vazio" shape="rounded" radius="18" placeholder="Solte uma ilustração ou foto (quadra vazia, bola…)" style="width:100%;height:100%;"></image-slot>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
+        <h1 style="margin:0;font-size:30px;font-weight:600;letter-spacing:-0.03em;line-height:1.1;text-wrap:balance;">A lista de jogadores ainda está vazia</h1>
+        <p style="margin:0;font-size:15px;color:var(--muted);text-wrap:pretty;max-width:420px;">O organizador ainda não cadastrou ninguém. Quando o elenco estiver pronto e os times forem sorteados, a escalação aparece aqui.</p>
+      </div>
+      <sc-if value="{{ hasGameDate }}" hint-placeholder-val="{{ false }}">
+        <span style="display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:999px;background:var(--color-surface);box-shadow:var(--shadow-sm);font-size:14px;">
+          <svg viewBox="0 0 256 256" width="15" height="15" style="color:var(--acc-ink);"><path fill="currentColor" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg>
+          <span style="color:var(--muted);">Próximo jogo</span> <span style="font-weight:500;">{{ dayLabel }}</span>
+        </span>
+      </sc-if>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ showJogo }}" hint-placeholder-val="{{ true }}">
+  <main style="max-width:1240px;margin:0 auto;padding:clamp(28px, 5vw, 56px) clamp(16px, 4vw, 40px) 96px;box-sizing:border-box;display:flex;flex-direction:column;gap:40px;">
+
+    <section style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:28px 48px;">
+      <div style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:12px;">
+        <sc-if value="{{ gameView }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);">Próximo jogo</span>
+              <span style="{{ gameRelStyle }}">{{ gameRel }}</span>
+            </div>
+            <h1 style="margin:0;font-size:clamp(32px, 5vw, 50px);font-weight:600;letter-spacing:-0.035em;line-height:1.04;text-wrap:balance;">{{ gameWeekday }}</h1>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:15px;color:var(--muted);">
+              <span style="display:flex;align-items:center;gap:7px;">
+                <svg viewBox="0 0 256 256" width="16" height="16"><path fill="currentColor" d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"></path></svg>
+                <span style="color:var(--color-text);font-weight:500;font-variant-numeric:tabular-nums;">{{ gameTime }}</span>
+              </span>
+              <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ true }}">
+                <span style="display:flex;gap:2px;">
+                  <button class="btn btn-ghost" onClick="{{ startEdit }}" style="font-size:13px;padding:4px 8px;color:var(--acc-ink);">Alterar data</button>
+                  <button class="btn btn-ghost" onClick="{{ askDelete }}" style="font-size:13px;padding:4px 8px;color:var(--muted);">Excluir</button>
+                </span>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ gameConfirm }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:16px;background:var(--color-surface);box-shadow:var(--shadow-md);max-width:520px;">
+            <div style="display:flex;flex-direction:column;gap:2px;">
+              <span style="font-size:17px;font-weight:600;letter-spacing:-0.015em;">Excluir o jogo de {{ gameShort }}?</span>
+              <span style="font-size:14px;color:var(--muted);">Os times sorteados continuam salvos.</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-secondary" onClick="{{ cancelDelete }}" style="height:36px;padding:0 14px;">Cancelar</button>
+              <button class="btn btn-primary" onClick="{{ confirmDelete }}" style="height:36px;padding:0 14px;">Excluir data</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ gameEditing }}" hint-placeholder-val="{{ false }}">
+          <form onSubmit="{{ saveGame }}" style="display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:16px;background:var(--color-surface);box-shadow:var(--shadow-md);max-width:600px;">
+            <span style="font-size:17px;font-weight:600;letter-spacing:-0.015em;">{{ gameFormTitle }}</span>
+            <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;">
+              <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;flex:1 1 170px;">
+                Dia
+                <input class="input" type="date" min="{{ todayIso }}" value="{{ editDate }}" onChange="{{ onEditDate }}" style="height:40px;background:var(--color-bg);border-color:var(--line-2);">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;flex:0 1 130px;">
+                Hora
+                <input class="input" type="time" value="{{ editTime }}" onChange="{{ onEditTime }}" style="height:40px;background:var(--color-bg);border-color:var(--line-2);">
+              </label>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary" type="button" onClick="{{ cancelEdit }}" style="height:40px;padding:0 14px;">Cancelar</button>
+                <button class="btn btn-primary" type="submit" style="height:40px;padding:0 16px;">Salvar</button>
+              </div>
+            </div>
+            <sc-if value="{{ hasGameError }}" hint-placeholder-val="{{ false }}">
+              <span role="alert" style="font-size:13px;color:var(--gold-ink);">{{ gameError }}</span>
+            </sc-if>
+          </form>
+        </sc-if>
+        <sc-if value="{{ gameEmpty }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);">Próximo jogo</span>
+            <h1 style="margin:0;font-size:clamp(32px, 5vw, 50px);font-weight:600;letter-spacing:-0.035em;line-height:1.04;color:var(--faint);">Sem data marcada</h1>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;">
+              <span style="font-size:15px;color:var(--muted);">{{ emptyGameHint }}</span>
+              <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ true }}">
+                <button class="btn btn-primary" onClick="{{ startEdit }}" style="height:34px;padding:0 14px;">
+                  <svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg>
+                  Marcar jogo
+                </button>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <div style="display:flex;flex:none;max-width:100%;border-radius:16px;background:var(--color-surface);box-shadow:var(--shadow-sm);overflow:hidden;">
+        <sc-for list="{{ heroStats }}" as="hs" hint-placeholder-count="3">
+          <div style="display:flex;flex-direction:column;gap:2px;padding:16px 22px;min-width:96px;box-shadow:-1px 0 0 var(--line);">
+            <span style="font-size:12px;color:var(--faint);white-space:nowrap;">{{ hs.label }}</span>
+            <span style="font-size:26px;font-weight:600;letter-spacing:-0.03em;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap;">{{ hs.value }}<span style="font-size:14px;font-weight:500;color:var(--faint);letter-spacing:0;">{{ hs.unit }}</span></span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <sc-if value="{{ hasTeams }}" hint-placeholder-val="{{ false }}">
+    <section style="display:flex;flex-direction:column;gap:16px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;">
+          <h2 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.025em;">Quadra</h2>
+          <sc-if value="{{ showBalance }}" hint-placeholder-val="{{ false }}">
+            <span style="{{ balanceTagStyle }}">{{ balanceTag }}</span>
+            <span style="font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;">{{ spreadLabel }}</span>
+          </sc-if>
+        </div>
+        <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <button class="btn btn-secondary" onClick="{{ openModal }}" style="height:36px;padding:0 14px;background:var(--color-surface);">
+            <svg viewBox="0 0 256 256" width="14" height="14"><path fill="currentColor" d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"></path></svg>
+            Formato
+          </button>
+          <button class="btn btn-primary" onClick="{{ draft }}" disabled="{{ draftDisabled }}" style="height:36px;padding:0 16px;background:var(--color-surface);">
+            <svg viewBox="0 0 256 256" width="14" height="14"><path fill="currentColor" d="M237.66,178.34a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L212.69,192H200.94a72.12,72.12,0,0,1-58.59-30.15l-41.72-58.4A56.1,56.1,0,0,0,55.06,80H32a8,8,0,0,1,0-16H55.06a72.12,72.12,0,0,1,58.59,30.15l41.72,58.4A56.1,56.1,0,0,0,200.94,176h11.75l-10.35-10.34a8,8,0,0,1,11.32-11.32ZM143,107a8,8,0,0,0,11.16-1.86l1.2-1.67A56.1,56.1,0,0,1,200.94,80h11.75L202.34,90.34a8,8,0,0,0,11.32,11.32l24-24a8,8,0,0,0,0-11.32l-24-24a8,8,0,0,0-11.32,11.32L212.69,64H200.94a72.12,72.12,0,0,0-58.59,30.15l-1.2,1.67A8,8,0,0,0,143,107Zm-30,42a8,8,0,0,0-11.16,1.86l-1.2,1.67A56.1,56.1,0,0,1,55.06,176H32a8,8,0,0,0,0,16H55.06a72.12,72.12,0,0,0,58.59-30.15l1.2-1.67A8,8,0,0,0,113,149Z"></path></svg>
+            {{ redrawLabel }}
+          </button>
+        </div>
+        </sc-if>
+      </div>
+
+      <div style="border-radius:18px;background:var(--color-surface);box-shadow:var(--shadow-md);overflow:hidden;">
+        <sc-if value="{{ showBalance }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:18px 22px 16px;">
+            <div style="display:flex;gap:4px;height:8px;">
+              <sc-for list="{{ teamCards }}" as="t" hint-placeholder-count="2">
+                <div style="flex:{{ t.share }} 1 0;min-width:0;border-radius:999px;background:{{ t.mark }};transition:flex-grow 400ms cubic-bezier(.2,.8,.2,1);"></div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <sc-for list="{{ teamCards }}" as="t" hint-placeholder-count="2">
+                <div style="flex:{{ t.share }} 1 0;min-width:0;display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;transition:flex-grow 400ms cubic-bezier(.2,.8,.2,1);">
+                  <span style="font-weight:600;color:{{ t.ink }};">{{ t.letter }}</span>{{ t.total }} ★
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));">
+          <sc-for list="{{ teamCards }}" as="t" hint-placeholder-count="0">
+            <div onDragOver="{{ t.over }}" onDrop="{{ t.drop }}" style="display:flex;flex-direction:column;min-width:0;padding:18px 14px 14px;background:{{ t.dropBg }};box-shadow:-1px 0 0 var(--line), 0 -1px 0 var(--line);transition:background 150ms;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px 14px;">
+                <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                  <span style="width:40px;height:40px;border-radius:12px;background:{{ t.tint }};color:{{ t.ink }};box-shadow:inset 0 0 0 1px {{ t.ring }};display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;flex:none;">{{ t.letter }}</span>
+                  <div style="display:flex;flex-direction:column;min-width:0;line-height:1.25;">
+                    <span style="font-size:16px;font-weight:600;letter-spacing:-0.015em;">{{ t.name }}</span>
+                    <span style="font-size:12px;color:var(--faint);">{{ t.count }}</span>
+                  </div>
+                </div>
+                <sc-if value="{{ showStars }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;">
+                  <span style="display:flex;align-items:center;gap:5px;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-0.03em;">
+                    <svg viewBox="0 0 256 256" width="14" height="14" style="color:var(--gold);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg>
+                    {{ t.total }}
+                  </span>
+                  <sc-if value="{{ showAvg }}" hint-placeholder-val="{{ true }}">
+                    <span style="font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;">média {{ t.avg }}</span>
+                  </sc-if>
+                </div>
+                </sc-if>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:1px;">
+                <sc-for list="{{ t.players }}" as="m" hint-placeholder-count="5">
+                  <div draggable="{{ canDrag }}" onDragStart="{{ m.dragStart }}" onDragEnd="{{ m.dragEnd }}" style="display:flex;align-items:center;gap:10px;height:38px;padding:0 8px;border-radius:10px;cursor:{{ rowCursor }};font-size:14px;transition:background 120ms;" style-hover="background:var(--color-bg);">
+                    <span style="width:14px;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;flex:none;text-align:right;">{{ m.index }}</span>
+                    <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;">{{ m.name }}</span>
+                    <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ true }}">
+                      <button type="button" aria-label="{{ m.lockAria }}" aria-pressed="{{ m.locked }}" onClick="{{ m.toggleLock }}" title="{{ m.lockAria }}" style="flex:none;width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:{{ m.lockBg }};border:0;border-radius:7px;padding:0;cursor:pointer;color:{{ m.lockColor }};" style-hover="color:var(--color-text);">
+                        <svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="{{ m.lockPath }}"></path></svg>
+                      </button>
+                    </sc-if>
+                    <sc-if value="{{ showStars }}" hint-placeholder-val="{{ true }}">
+                      <span style="display:flex;align-items:center;gap:4px;flex:none;min-width:40px;justify-content:flex-end;color:var(--gold-ink);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;" aria-label="{{ m.aria }}">
+                        <svg viewBox="0 0 256 256" width="11" height="11" style="color:var(--gold);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg>
+                        {{ m.ratingLabel }}
+                      </span>
+                    </sc-if>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ t.emptyAdmin }}" hint-placeholder-val="{{ false }}">
+                  <span style="margin:4px 8px;font-size:13px;color:var(--faint);padding:20px 8px;border:1px dashed var(--line-2);border-radius:10px;text-align:center;">Arraste jogadores para cá</span>
+                </sc-if>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <sc-if value="{{ hasReserves }}" hint-placeholder-val="{{ false }}">
+          <div onDragOver="{{ resOver }}" onDrop="{{ resDrop }}" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 22px;background:{{ resBg }};box-shadow:0 -1px 0 var(--line);transition:background 150ms;">
+            <span style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);">
+              <svg viewBox="0 0 256 256" width="14" height="14"><path fill="currentColor" d="M232,104H216V72a16,16,0,0,0-16-16H56A16,16,0,0,0,40,72v32H24a8,8,0,0,0-8,8v24a8,8,0,0,0,8,8H40v48a8,8,0,0,0,16,0V144H200v48a8,8,0,0,0,16,0V144h16a8,8,0,0,0,8-8V112A8,8,0,0,0,232,104ZM56,72H200v32H56ZM224,128H32v-8H224Z"></path></svg>
+              {{ reserveLabel }}
+            </span>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <sc-for list="{{ reserveChips }}" as="r" hint-placeholder-count="2">
+                <span draggable="{{ canDrag }}" onDragStart="{{ r.dragStart }}" onDragEnd="{{ r.dragEnd }}" style="display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;background:var(--color-bg);box-shadow:inset 0 0 0 1px var(--line-2);font-size:13px;font-weight:500;cursor:{{ rowCursor }};">{{ r.name }}<sc-if value="{{ showStars }}" hint-placeholder-val="{{ true }}"><span style="color:var(--gold-ink);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;">★ {{ r.ratingLabel }}</span></sc-if></span>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-wrap:wrap;gap:8px 22px;font-size:12px;color:var(--faint);padding:0 4px;">
+          <span style="display:flex;align-items:center;gap:6px;">
+            <svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg>
+            Arraste para trocar de time ou mandar para o banco
+          </span>
+          <span style="display:flex;align-items:center;gap:6px;">
+            <svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"></path></svg>
+            Cadeado mantém o jogador no time ao sortear de novo
+          </span>
+          <sc-if value="{{ hasOutside }}" hint-placeholder-val="{{ false }}"><span style="color:var(--gold-ink);font-weight:500;">{{ outsideLabel }}</span></sc-if>
+        </div>
+      </sc-if>
+    </section>
+    </sc-if>
+
+    <sc-if value="{{ adminSetup }}" hint-placeholder-val="{{ true }}">
+    <section style="display:flex;flex-direction:column;gap:18px;">
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <h2 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.025em;">Monte os times</h2>
+        <span style="font-size:14px;color:var(--muted);max-width:560px;text-wrap:pretty;">As estrelas são distribuídas para os times ficarem o mais parelhos possível. Quem passar das vagas vai para o banco.</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));border-radius:18px;background:var(--color-surface);box-shadow:var(--shadow-md);overflow:hidden;">
+        <div style="display:flex;flex-direction:column;gap:14px;padding:22px;box-shadow:-1px 0 0 var(--line), 0 -1px 0 var(--line);">
+          <span style="{{ step1Dot }}">1</span>
+          <div style="display:flex;flex-direction:column;gap:4px;flex:1;">
+            <span style="font-size:16px;font-weight:600;letter-spacing:-0.015em;">Convoque</span>
+            <span style="font-size:14px;color:var(--muted);"><span style="color:var(--color-text);font-weight:500;font-variant-numeric:tabular-nums;">{{ activeCount }} de {{ totalCount }}</span> jogadores confirmados</span>
+          </div>
+          <div><button class="btn btn-secondary" onClick="{{ goElenco }}" style="height:34px;padding:0 12px;">Revisar elenco
+            <svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"></path></svg>
+          </button></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;padding:22px;box-shadow:-1px 0 0 var(--line), 0 -1px 0 var(--line);">
+          <span style="width:28px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2);">2</span>
+          <div style="display:flex;flex-direction:column;gap:4px;flex:1;">
+            <span style="font-size:16px;font-weight:600;letter-spacing:-0.015em;">Escolha o formato</span>
+            <span style="font-size:14px;color:var(--muted);"><span style="color:var(--color-text);font-weight:500;font-variant-numeric:tabular-nums;">{{ configLabel }}</span> jogadores por time</span>
+          </div>
+          <div><button class="btn btn-secondary" onClick="{{ openModal }}" style="height:34px;padding:0 12px;">Alterar formato</button></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;padding:22px;background:linear-gradient(160deg, var(--acc-tint), transparent 70%);box-shadow:-1px 0 0 var(--line), 0 -1px 0 var(--line);">
+          <span style="width:28px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--acc-ink);box-shadow:inset 0 0 0 1px var(--acc-line);background:var(--color-surface);">3</span>
+          <div style="display:flex;flex-direction:column;gap:4px;flex:1;">
+            <span style="font-size:16px;font-weight:600;letter-spacing:-0.015em;">Sorteie</span>
+            <span style="font-size:14px;color:var(--muted);">Depois ajuste arrastando e trave quem não pode mudar.</span>
+          </div>
+          <div><button class="btn btn-primary" onClick="{{ draft }}" disabled="{{ draftDisabled }}" style="height:34px;padding:0 14px;background:var(--color-surface);">
+            <svg viewBox="0 0 256 256" width="14" height="14"><path fill="currentColor" d="M237.66,178.34a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L212.69,192H200.94a72.12,72.12,0,0,1-58.59-30.15l-41.72-58.4A56.1,56.1,0,0,0,55.06,80H32a8,8,0,0,1,0-16H55.06a72.12,72.12,0,0,1,58.59,30.15l41.72,58.4A56.1,56.1,0,0,0,200.94,176h11.75l-10.35-10.34a8,8,0,0,1,11.32-11.32Z"></path></svg>
+            Sortear times
+          </button></div>
+        </div>
+      </div>
+    </section>
+    </sc-if>
+
+    <sc-if value="{{ memberWaiting }}" hint-placeholder-val="{{ false }}">
+      <section style="display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px;padding:32px;border-radius:18px;background:var(--color-surface);box-shadow:var(--shadow-md);">
+        <div style="width:56px;height:56px;border-radius:16px;background:var(--acc-tint);box-shadow:inset 0 0 0 1px var(--acc-line);display:flex;align-items:center;justify-content:center;color:var(--acc-ink);flex:none;">
+          <svg viewBox="0 0 256 256" width="24" height="24"><path fill="currentColor" d="{{ memberEmptyIcon }}"></path></svg>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;flex:1 1 300px;">
+          <span style="font-size:20px;font-weight:600;letter-spacing:-0.02em;">{{ memberEmptyTitle }}</span>
+          <span style="font-size:14px;color:var(--muted);text-wrap:pretty;max-width:520px;">{{ memberEmptyBody }}</span>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ canCopy }}" hint-placeholder-val="{{ false }}">
+    <section style="display:flex;flex-wrap:wrap;gap:0;border-radius:18px;background:var(--color-surface);box-shadow:var(--shadow-md);overflow:hidden;">
+      <div style="flex:1 1 320px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:28px;">
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--acc-ink);">Compartilhar</span>
+          <h2 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.025em;">Mandar no grupo</h2>
+          <span style="font-size:14px;color:var(--muted);max-width:360px;text-wrap:pretty;">A escalação sai formatada para o WhatsApp. Confira a prévia ao lado e copie.</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;width:fit-content;">
+            <input type="checkbox" checked="{{ copyStars }}" onChange="{{ toggleCopyStars }}" style="width:16px;height:16px;accent-color:var(--color-accent);margin:0;">
+            Incluir estrelas de cada jogador
+          </label>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+            <button class="btn btn-primary" onClick="{{ copy }}" style="height:40px;padding:0 18px;font-size:14px;">
+              <svg viewBox="0 0 256 256" width="15" height="15"><path fill="currentColor" d="{{ copyIcon }}"></path></svg>
+              {{ copyLabel }}
+            </button>
+            <sc-if value="{{ hasFallback }}" hint-placeholder-val="{{ false }}">
+              <span role="alert" style="font-size:13px;color:var(--gold-ink);">Não deu para copiar sozinho — clique na prévia para selecionar tudo.</span>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+      <div style="flex:1 1 340px;min-width:0;padding:24px;background:var(--color-bg);box-shadow:-1px 0 0 var(--line), 0 -1px 0 var(--line);display:flex;">
+        <pre style="flex:1;margin:0;max-height:340px;overflow:auto;padding:16px 18px;border-radius:14px 14px 14px 4px;background:var(--color-surface);box-shadow:var(--shadow-sm);font-family:var(--font-body);font-size:13px;line-height:1.6;white-space:pre-wrap;color:var(--color-text);user-select:all;-webkit-user-select:all;">{{ previewText }}</pre>
+      </div>
+    </section>
+    </sc-if>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{ showElenco }}" hint-placeholder-val="{{ false }}">
+  <main style="max-width:1240px;margin:0 auto;padding:clamp(28px, 5vw, 56px) clamp(16px, 4vw, 40px) 96px;box-sizing:border-box;display:flex;flex-direction:column;gap:28px;">
+    <section style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px;">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);">{{ dayLabel }}</span>
+        <h1 style="margin:0;font-size:clamp(32px, 5vw, 50px);font-weight:600;letter-spacing:-0.035em;line-height:1.04;">Elenco</h1>
+        <span style="font-size:15px;color:var(--muted);"><span style="color:var(--color-text);font-weight:600;font-variant-numeric:tabular-nums;">{{ activeCount }}</span> de {{ totalCount }} convocados para o próximo jogo</span>
+      </div>
+      <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary" onClick="{{ selectAll }}" style="height:36px;padding:0 14px;background:var(--color-surface);">Convocar todos</button>
+          <button class="btn btn-secondary" onClick="{{ selectNone }}" style="height:36px;padding:0 14px;background:var(--color-surface);">Desmarcar todos</button>
+        </div>
+      </sc-if>
+    </section>
+
+    <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ true }}">
+    <form onSubmit="{{ addPlayer }}" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:10px 10px 10px 18px;border-radius:16px;background:var(--color-surface);box-shadow:var(--shadow-md);">
+      <svg viewBox="0 0 256 256" width="18" height="18" style="color:var(--faint);flex:none;"><path fill="currentColor" d="M256,136a8,8,0,0,1-8,8H232v16a8,8,0,0,1-16,0V144H200a8,8,0,0,1,0-16h16V112a8,8,0,0,1,16,0v16h16A8,8,0,0,1,256,136Zm-57.87,58.85a8,8,0,0,1-12.26,10.3C165.75,181.19,138.09,168,108,168s-57.75,13.19-77.87,37.15a8,8,0,0,1-12.25-10.3c14.94-17.78,33.52-30.41,54.17-37.17a68,68,0,1,1,71.9,0C164.6,164.44,183.18,177.07,198.13,194.85ZM108,152a52,52,0,1,0-52-52A52.06,52.06,0,0,0,108,152Z"></path></svg>
+      <input placeholder="Nome do novo jogador" value="{{ newName }}" onChange="{{ onNewName }}" aria-label="Nome do novo jogador" style="flex:1 1 200px;min-width:0;height:40px;border:0;background:transparent;font:inherit;font-size:15px;color:var(--color-text);outline:none;">
+      <div style="display:flex;align-items:center;gap:10px;padding:0 4px;">
+        <div onMouseLeave="{{ newStarsLeave }}" style="display:flex;gap:2px;">
+          <sc-for list="{{ newStars }}" as="s" hint-placeholder-count="5">
+            <div style="position:relative;width:22px;height:22px;">
+              <svg viewBox="0 0 256 256" width="22" height="22" style="position:absolute;inset:0;color:var(--gold-empty);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg>
+              <div style="position:absolute;top:0;left:0;height:22px;width:{{ s.w }};overflow:hidden;pointer-events:none;"><svg viewBox="0 0 256 256" width="22" height="22" style="display:block;color:var(--gold);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg></div>
+              <button type="button" aria-label="{{ s.labelL }}" onClick="{{ s.setL }}" onMouseEnter="{{ s.hovL }}" style="position:absolute;left:0;top:0;width:50%;height:100%;background:transparent;border:0;padding:0;cursor:pointer;"></button>
+              <button type="button" aria-label="{{ s.labelR }}" onClick="{{ s.setR }}" onMouseEnter="{{ s.hovR }}" style="position:absolute;right:0;top:0;width:50%;height:100%;background:transparent;border:0;padding:0;cursor:pointer;"></button>
+            </div>
+          </sc-for>
+        </div>
+        <span style="font-size:14px;font-weight:600;color:var(--gold-ink);font-variant-numeric:tabular-nums;min-width:24px;">{{ newRatingLabel }}</span>
+      </div>
+      <button class="btn btn-primary" type="submit" disabled="{{ addDisabled }}" style="height:40px;padding:0 18px;">Adicionar</button>
+    </form>
+    </sc-if>
+
+    <div style="border-radius:18px;background:var(--color-surface);box-shadow:var(--shadow-md);overflow:hidden;">
+      <div style="display:flex;align-items:center;gap:14px;padding:12px 22px;font-size:11px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);box-shadow:inset 0 -1px 0 var(--line);">
+        <span style="flex:1;">Jogador</span>
+        <span>{{ levelHeader }}</span>
+      </div>
+      <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(min(100%, 520px), 1fr));">
+          <sc-for list="{{ playerRows }}" as="p" hint-placeholder-count="8">
+            <div style="display:flex;align-items:center;gap:14px;min-height:54px;padding:0 16px 0 22px;box-shadow:inset 0 -1px 0 var(--line), -1px 0 0 var(--line);transition:background 120ms;" style-hover="background:var(--color-bg);">
+              <input type="checkbox" checked="{{ p.active }}" onChange="{{ p.toggle }}" aria-label="Convocar" style="width:17px;height:17px;accent-color:var(--color-accent);cursor:pointer;margin:0;flex:none;">
+              <span style="width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex:none;background:{{ p.avBg }};color:{{ p.avFg }};transition:background 150ms;">{{ p.initial }}</span>
+              <input value="{{ p.name }}" onChange="{{ p.rename }}" aria-label="Nome" style="flex:1;min-width:0;background:transparent;border:0;color:{{ p.nameColor }};font:inherit;font-size:15px;font-weight:500;padding:6px 8px;margin-left:-8px;border-radius:8px;outline:none;" style-focus="background:var(--color-surface);box-shadow:inset 0 0 0 1px var(--acc-line);">
+              <div onMouseLeave="{{ p.leave }}" style="display:flex;gap:1px;flex:none;opacity:{{ p.opacity }};">
+                <sc-for list="{{ p.stars }}" as="s" hint-placeholder-count="5">
+                  <div style="position:relative;width:18px;height:18px;">
+                    <svg viewBox="0 0 256 256" width="18" height="18" style="position:absolute;inset:0;color:var(--gold-empty);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg>
+                    <div style="position:absolute;top:0;left:0;height:18px;width:{{ s.w }};overflow:hidden;pointer-events:none;"><svg viewBox="0 0 256 256" width="18" height="18" style="display:block;color:var(--gold);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg></div>
+                    <button type="button" aria-label="{{ s.labelL }}" onClick="{{ s.setL }}" onMouseEnter="{{ s.hovL }}" style="position:absolute;left:0;top:0;width:50%;height:100%;background:transparent;border:0;padding:0;cursor:pointer;"></button>
+                    <button type="button" aria-label="{{ s.labelR }}" onClick="{{ s.setR }}" onMouseEnter="{{ s.hovR }}" style="position:absolute;right:0;top:0;width:50%;height:100%;background:transparent;border:0;padding:0;cursor:pointer;"></button>
+                  </div>
+                </sc-for>
+              </div>
+              <span style="width:24px;text-align:right;font-size:13px;font-weight:600;color:var(--gold-ink);font-variant-numeric:tabular-nums;flex:none;opacity:{{ p.opacity }};">{{ p.ratingLabel }}</span>
+              <button class="btn btn-icon" aria-label="Remover" title="Remover do elenco" onClick="{{ p.remove }}" style="width:28px;height:28px;color:var(--faint);flex:none;border-radius:8px;" style-hover="color:var(--color-text);background:var(--line);">
+                <svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"></path></svg>
+              </button>
+            </div>
+          </sc-for>
+        </div>
+        <div style="padding:12px 22px;font-size:12px;color:var(--faint);">Marque quem vai jogar. Para dar meia estrela, clique na metade esquerda.</div>
+      </sc-if>
+      <sc-if value="{{ isMember }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(min(100%, 420px), 1fr));">
+          <sc-for list="{{ memberRows }}" as="p" hint-placeholder-count="8">
+            <div style="display:flex;align-items:center;gap:14px;min-height:54px;padding:0 22px;box-shadow:inset 0 -1px 0 var(--line), -1px 0 0 var(--line);opacity:{{ p.opacity }};">
+              <span style="width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex:none;background:var(--acc-tint);color:var(--acc-ink);">{{ p.initial }}</span>
+              <span style="flex:1;min-width:0;font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ p.name }}</span>
+              <sc-if value="{{ p.out }}" hint-placeholder-val="{{ false }}">
+                <span style="font-size:11px;font-weight:500;color:var(--muted);padding:2px 8px;border-radius:999px;background:var(--line);">fora</span>
+              </sc-if>
+              <div style="display:flex;gap:1px;" aria-label="{{ p.aria }}">
+                <sc-for list="{{ p.stars }}" as="s" hint-placeholder-count="5">
+                  <div style="position:relative;width:16px;height:16px;">
+                    <svg viewBox="0 0 256 256" width="16" height="16" style="position:absolute;inset:0;color:var(--gold-empty);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg>
+                    <div style="position:absolute;top:0;left:0;height:16px;width:{{ s.w }};overflow:hidden;"><svg viewBox="0 0 256 256" width="16" height="16" style="display:block;color:var(--gold);"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"></path></svg></div>
+                  </div>
+                </sc-for>
+              </div>
+              <span style="width:24px;text-align:right;font-size:13px;font-weight:600;color:var(--gold-ink);font-variant-numeric:tabular-nums;">{{ p.ratingLabel }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </main>
+  </sc-if>
+</div>
+
+<sc-if value="{{ modalOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeModal }}" style="position:fixed;inset:0;z-index:50;background:rgba(36,38,44,0.28);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;justify-content:flex-end;">
+  <div role="dialog" aria-modal="true" aria-labelledby="mt-title" onClick="{{ stopClick }}" style="width:min(440px, 100%);height:100%;display:flex;flex-direction:column;background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow-lg);box-sizing:border-box;">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:24px 24px 20px;box-shadow:inset 0 -1px 0 var(--line);">
+      <div style="display:flex;flex-direction:column;gap:2px;">
+        <h2 id="mt-title" style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.025em;">Formato do jogo</h2>
+        <span style="font-size:14px;color:var(--muted);">{{ poolLabel }}</span>
+      </div>
+      <button class="btn btn-icon" aria-label="Fechar" onClick="{{ closeModal }}" style="width:32px;height:32px;color:var(--muted);border-radius:8px;" style-hover="color:var(--color-text);background:var(--line);">
+        <svg viewBox="0 0 256 256" width="14" height="14"><path fill="currentColor" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>
+      </button>
+    </div>
+    <div style="flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:28px;">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);">Formatos comuns</span>
+        <div style="display:grid;grid-template-columns:repeat(3, minmax(0,1fr));gap:8px;">
+          <sc-for list="{{ presets }}" as="pr" hint-placeholder-count="3">
+            <button onClick="{{ pr.pick }}" aria-pressed="{{ pr.on }}" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:12px;border:0;box-shadow:{{ pr.shadow }};background:{{ pr.bg }};color:var(--color-text);font:inherit;cursor:pointer;text-align:left;transition:background 120ms, box-shadow 120ms;">
+              <span style="font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-0.02em;">{{ pr.big }}</span>
+              <span style="font-size:12px;color:var(--muted);">{{ pr.small }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);">Personalizado</span>
+        <div style="display:flex;flex-direction:column;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line-2);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;">
+            <div style="display:flex;flex-direction:column;"><span style="font-size:15px;font-weight:500;">Times</span><span style="font-size:12px;color:var(--faint);">de 2 a 8</span></div>
+            <div style="display:flex;align-items:center;gap:4px;padding:3px;border-radius:10px;background:var(--color-bg);">
+              <button class="btn btn-icon" aria-label="Menos times" onClick="{{ mTeamsMinus }}" style="width:32px;height:32px;border-radius:8px;color:var(--color-text);" style-hover="background:var(--color-surface);box-shadow:var(--shadow-sm);"><svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+              <span style="min-width:34px;text-align:center;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;">{{ mTeams }}</span>
+              <button class="btn btn-icon" aria-label="Mais times" onClick="{{ mTeamsPlus }}" style="width:32px;height:32px;border-radius:8px;color:var(--color-text);" style-hover="background:var(--color-surface);box-shadow:var(--shadow-sm);"><svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+            </div>
+          </div>
+          <div style="height:1px;margin:0 16px;background:var(--line);"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;">
+            <div style="display:flex;flex-direction:column;"><span style="font-size:15px;font-weight:500;">Jogadores por time</span><span style="font-size:12px;color:var(--faint);">de 1 a 12</span></div>
+            <div style="display:flex;align-items:center;gap:4px;padding:3px;border-radius:10px;background:var(--color-bg);">
+              <button class="btn btn-icon" aria-label="Menos jogadores por time" onClick="{{ mSizeMinus }}" style="width:32px;height:32px;border-radius:8px;color:var(--color-text);" style-hover="background:var(--color-surface);box-shadow:var(--shadow-sm);"><svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+              <span style="min-width:34px;text-align:center;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;">{{ mSize }}</span>
+              <button class="btn btn-icon" aria-label="Mais jogadores por time" onClick="{{ mSizePlus }}" style="width:32px;height:32px;border-radius:8px;color:var(--color-text);" style-hover="background:var(--color-surface);box-shadow:var(--shadow-sm);"><svg viewBox="0 0 256 256" width="13" height="13"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <span style="font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);">Vagas</span>
+        <div style="display:flex;gap:3px;height:8px;border-radius:999px;overflow:hidden;background:var(--line);">
+          <div style="width:{{ mFillPct }};background:var(--color-accent);border-radius:999px;transition:width 200ms;"></div>
+          <div style="width:{{ mOverPct }};background:var(--gold);border-radius:999px;transition:width 200ms;"></div>
+        </div>
+        <span style="font-size:14px;color:var(--muted);text-wrap:pretty;">{{ mSummary }}</span>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;box-shadow:inset 0 1px 0 var(--line);">
+      <button class="btn btn-secondary" onClick="{{ closeModal }}" style="height:40px;padding:0 16px;">Cancelar</button>
+      <button class="btn btn-primary" onClick="{{ confirmModal }}" disabled="{{ mDisabled }}" style="height:40px;padding:0 18px;">{{ confirmLabel }}</button>
+    </div>
+  </div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;perfil&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;administrador&quot;,&quot;membro&quot;],&quot;default&quot;:&quot;administrador&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Perfil&quot;},&quot;allowHalf&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Regras&quot;},&quot;mode&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;equilibrado&quot;,&quot;aleatório&quot;],&quot;default&quot;:&quot;equilibrado&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Regras&quot;},&quot;showAverages&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Exibição&quot;},&quot;memberSeesStars&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Membro&quot;}}">
+const KEY = 'escalacao-v4';
+const LETTERS = 'ABCDEFGH';
+const STAR = 'M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z';
+const LOCK_ON = 'M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z';
+const LOCK_OFF = 'M208,80H96V56a32,32,0,0,1,32-32c15.37,0,29.2,11,32.16,25.59a8,8,0,0,0,15.68-3.18C171.32,24.15,151.2,8,128,8A48.05,48.05,0,0,0,80,56V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80Zm0,128H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z';
+const COPY_ICON = 'M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z';
+const CHECK_ICON = 'M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.690,218.34,66.34a8,8,0,0,1,11.32,11.32Z';
+const HUES = [[289, 0.13], [195, 0.10], [30, 0.13], [150, 0.10], [250, 0.12], [340, 0.12], [110, 0.10], [270, 0.03]];
+const teamColor = (i) => {
+  const [h, c] = HUES[i % 8];
+  return {
+    mark: `oklch(0.62 ${c} ${h})`, ink: `oklch(0.42 ${c} ${h})`,
+    tint: `oklch(0.95 ${(c * 0.3).toFixed(3)} ${h})`, ring: `oklch(0.88 ${(c * 0.5).toFixed(3)} ${h})`,
+    drop: `oklch(0.97 ${(c * 0.2).toFixed(3)} ${h})`,
+  };
+};
+const THEME = {
+  colorScheme: 'light',
+  '--color-bg': '#f4f5fa', '--color-surface': '#fdfdff', '--color-text': '#24262c',
+  '--color-accent': '#5d5294', '--color-divider': 'rgba(36,38,44,0.16)',
+  '--line': '#e8e9f1', '--line-2': '#d7d9e5', '--muted': '#585c6b', '--faint': '#7c8094',
+  '--acc-tint': '#f1effd', '--acc-line': '#d9d4f7', '--acc-ink': '#4a4180',
+  '--gold': 'oklch(0.79 0.15 80)', '--gold-ink': 'oklch(0.52 0.12 68)', '--gold-empty': '#e1e3ec',
+  '--gold-tint': 'oklch(0.97 0.04 88)', '--gold-line': 'oklch(0.89 0.08 85)',
+  '--shadow-sm': '0 0 0 1px #e6e8f0, 0 1px 2px rgba(36,38,44,0.04)',
+  '--shadow-md': '0 0 0 1px #e3e5ee, 0 1px 2px rgba(36,38,44,0.04), 0 12px 32px -16px rgba(36,38,44,0.14)',
+  '--shadow-lg': '0 0 0 1px #dfe1eb, 0 24px 60px -20px rgba(36,38,44,0.28)',
+};
+const DEFAULT_PLAYERS = [
+  ['Rafael', 4.5], ['Bruno', 3], ['Thiago', 5], ['Lucas', 2.5], ['Diego', 3.5], ['Felipe', 4],
+  ['Gustavo', 2], ['Mateus', 3], ['André', 1.5], ['Caio', 4], ['Vinícius', 3.5], ['Pedro', 2.5],
+  ['Henrique', 3], ['João', 1]
+].map(([name, rating], i) => ({ id: 'p' + i, name, rating, active: true }));
+
+const fmt = (n) => (Math.round(n * 10) / 10).toFixed(Number.isInteger(Math.round(n * 10) / 10) ? 0 : 1).replace('.', ',');
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fillOf = (r) => [1, 2, 3, 4, 5].map((n) => ({ w: Math.max(0, Math.min(1, r - (n - 1))) * 100 + '%' }));
+const initialOf = (s) => (s.trim().charAt(0) || '?').toUpperCase();
+const pill = (extra) => Object.assign({ display: 'inline-flex', alignItems: 'center', height: '22px', fontSize: '12px', fontWeight: 500, padding: '0 10px', borderRadius: '999px' }, extra);
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('escalacao-v3')); } catch (e) {}
+    this.state = {
+      players: saved?.players || DEFAULT_PLAYERS,
+      teamCount: saved?.teamCount || 2,
+      teamSize: saved?.teamSize || 6,
+      teams: saved?.teams || null,
+      reserves: saved?.reserves || [],
+      locks: saved?.locks || {},
+      copyStars: saved?.copyStars || false,
+      tab: 'jogo',
+      newName: '', newRating: 3, hover: null, dragId: null, dropTeam: null,
+      copied: false, copyFallback: '',
+      modalOpen: false, mTeams: 2, mSize: 6,
+      loggedIn: saved?.loggedIn || false, loginPass: '', loginError: '',
+      game: saved?.game || null, gameEdit: null, gameError: '', confirmDel: false,
+    };
+  }
+  componentDidUpdate() {
+    const { players, teamCount, teamSize, teams, reserves, locks, copyStars, loggedIn, game } = this.state;
+    try { localStorage.setItem(KEY, JSON.stringify({ players, teamCount, teamSize, teams, reserves, locks, copyStars, loggedIn, game })); } catch (e) {}
+  }
+  allowHalf() { return this.props.allowHalf ?? true; }
+  starsFor(value, onSet, hoverKey) {
+    const half = this.allowHalf();
+    return [1, 2, 3, 4, 5].map((n) => {
+      const fill = Math.max(0, Math.min(1, value - (n - 1)));
+      const lv = half ? n - 0.5 : n;
+      return {
+        w: fill * 100 + '%',
+        setL: () => onSet(lv), setR: () => onSet(n),
+        hovL: () => this.setState({ hover: { key: hoverKey, v: lv } }),
+        hovR: () => this.setState({ hover: { key: hoverKey, v: n } }),
+        labelL: fmt(lv) + ' estrelas', labelR: fmt(n) + ' estrelas',
+      };
+    });
+  }
+  updatePlayer(id, patch) {
+    this.setState((s) => ({ players: s.players.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+  }
+  sumOf(ids, byId) { return ids.reduce((a, id) => a + (byId[id]?.rating || 0), 0); }
+  balance(active, k, size, locks, prevReserves) {
+    const mode = this.props.mode ?? 'equilibrado';
+    const teams = Array.from({ length: k }, () => []);
+    const byId = Object.fromEntries(active.map((p) => [p.id, p]));
+    const pinned = new Set();
+    active.forEach((p) => {
+      const ti = locks[p.id];
+      if (ti !== undefined && ti < k && teams[ti].length < size) { teams[ti].push(p.id); pinned.add(p.id); }
+    });
+    let rest = active.filter((p) => !pinned.has(p.id));
+    const slots = size * k - pinned.size;
+    let reserves = [];
+    if (rest.length > slots) {
+      const prev = new Set(prevReserves);
+      const ordered = shuffle(rest).sort((a, b) => (prev.has(b.id) ? 1 : 0) - (prev.has(a.id) ? 1 : 0));
+      reserves = ordered.slice(slots).map((p) => p.id);
+      rest = ordered.slice(0, slots);
+    }
+    const tot = teams.map((t) => this.sumOf(t, byId));
+    if (mode === 'aleatório') {
+      shuffle(rest).forEach((p) => {
+        let best = -1;
+        for (let i = 0; i < k; i++) if (teams[i].length < size && (best < 0 || teams[i].length < teams[best].length)) best = i;
+        teams[best].push(p.id);
+      });
+      return { teams, reserves };
+    }
+    const sorted = shuffle(rest).sort((a, b) => b.rating - a.rating);
+    sorted.forEach((p) => {
+      let best = -1;
+      for (let i = 0; i < k; i++) {
+        if (teams[i].length >= size) continue;
+        if (best < 0 || teams[i].length < teams[best].length || (teams[i].length === teams[best].length && (tot[i] < tot[best] || (tot[i] === tot[best] && Math.random() < 0.5)))) best = i;
+      }
+      teams[best].push(p.id); tot[best] += p.rating;
+    });
+    const spread = () => {
+      const t = teams.map((x) => (x.length ? this.sumOf(x, byId) / x.length : 0));
+      return Math.max(...t) - Math.min(...t);
+    };
+    for (let iter = 0; iter < 60; iter++) {
+      let cur = spread(), bestSwap = null, bestVal = cur;
+      if (cur < 0.01) break;
+      for (let a = 0; a < k; a++) for (let b = a + 1; b < k; b++)
+        for (let i = 0; i < teams[a].length; i++) for (let j = 0; j < teams[b].length; j++) {
+          const x = teams[a][i], y = teams[b][j];
+          if (pinned.has(x) || pinned.has(y) || byId[x].rating === byId[y].rating) continue;
+          teams[a][i] = y; teams[b][j] = x;
+          const v = spread();
+          teams[a][i] = x; teams[b][j] = y;
+          if (v < bestVal - 1e-9) { bestVal = v; bestSwap = [a, i, b, j]; }
+        }
+      if (!bestSwap) break;
+      const [a, i, b, j] = bestSwap;
+      [teams[a][i], teams[b][j]] = [teams[b][j], teams[a][i]];
+    }
+    return { teams: teams.map((t) => t.sort((x, y) => byId[y].rating - byId[x].rating)), reserves };
+  }
+  renderVals() {
+    const { players, teamCount, teamSize, teams, reserves, locks, newName, newRating, hover, dragId, dropTeam, copied, copyFallback, copyStars, modalOpen, mTeams, mSize, tab } = this.state;
+    const byId = Object.fromEntries(players.map((p) => [p.id, p]));
+    const active = players.filter((p) => p.active);
+    const hv = (key) => (hover && hover.key === key ? hover.v : null);
+    const wantsAdmin = (this.props.perfil ?? 'administrador') !== 'membro';
+    const isAdmin = wantsAdmin && this.state.loggedIn;
+    const showLogin = wantsAdmin && !this.state.loggedIn;
+    const { game, gameEdit, gameError, confirmDel, loginPass, loginError } = this.state;
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const pad = (x) => String(x).padStart(2, '0');
+    const now = new Date();
+    const todayIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    const gDate = game ? new Date(game.date + 'T' + game.time) : null;
+    const gWeekday = gDate ? cap(gDate.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })) : '';
+    const gShort = gDate ? gDate.toLocaleDateString('pt-BR', { weekday: 'long' }) + ', ' + pad(gDate.getDate()) + '/' + pad(gDate.getMonth() + 1) + ' às ' + game.time : '';
+    const dayDiff = gDate ? Math.round((new Date(game.date + 'T00:00') - new Date(todayIso + 'T00:00')) / 864e5) : 0;
+    const past = gDate && gDate < now;
+    const gRel = !gDate ? '' : past ? 'Já aconteceu' : dayDiff === 0 ? 'Hoje' : dayDiff === 1 ? 'Amanhã' : 'Em ' + dayDiff + ' dias';
+    const showStars = isAdmin || (this.props.memberSeesStars ?? true);
+
+    const playerRows = players.map((p) => ({
+      name: p.name, active: p.active, opacity: p.active ? 1 : 0.4,
+      initial: initialOf(p.name),
+      avBg: p.active ? 'var(--acc-tint)' : 'var(--line)', avFg: p.active ? 'var(--acc-ink)' : 'var(--faint)',
+      nameColor: p.active ? 'var(--color-text)' : 'var(--faint)',
+      ratingLabel: fmt(hv(p.id) ?? p.rating),
+      stars: this.starsFor(hv(p.id) ?? p.rating, (v) => this.updatePlayer(p.id, { rating: v }), p.id),
+      leave: () => this.setState({ hover: null }),
+      toggle: () => this.updatePlayer(p.id, { active: !p.active }),
+      rename: (e) => this.updatePlayer(p.id, { name: e.target.value }),
+      remove: () => this.setState((s) => {
+        const l = { ...s.locks }; delete l[p.id];
+        return {
+          players: s.players.filter((x) => x.id !== p.id),
+          teams: s.teams ? s.teams.map((t) => t.filter((id) => id !== p.id)) : null,
+          reserves: s.reserves.filter((id) => id !== p.id), locks: l,
+        };
+      }),
+    }));
+
+    const liveTeams = teams ? teams.map((t) => t.filter((id) => byId[id] && byId[id].active)) : null;
+    const hasTeams = !!liveTeams && liveTeams.some((t) => t.length > 0);
+    const totals = liveTeams ? liveTeams.map((t) => this.sumOf(t, byId)) : [];
+    const placed = new Set(liveTeams ? liveTeams.flat() : []);
+    const resIds = hasTeams ? reserves.filter((id) => byId[id] && byId[id].active && !placed.has(id)) : [];
+    const resSet = new Set(resIds);
+    const outside = active.filter((p) => !placed.has(p.id) && !resSet.has(p.id)).length;
+
+    const sizesEqual = hasTeams && liveTeams.every((t) => t.length === liveTeams[0].length);
+    const avgs = hasTeams ? liveTeams.map((t, i) => (t.length ? totals[i] / t.length : 0)) : [];
+    const spread = !hasTeams ? 0 : sizesEqual ? Math.max(...totals) - Math.min(...totals) : Math.max(...avgs) - Math.min(...avgs);
+    const avgSize = hasTeams ? liveTeams.flat().length / liveTeams.length : 1;
+    const tol = (this.allowHalf() ? 0.5 : 1) / (sizesEqual ? 1 : Math.max(1, avgSize));
+
+    const moveTo = (ti) => {
+      const id = this.state.dragId;
+      if (!id) return;
+      this.setState((s) => {
+        const l = { ...s.locks };
+        if (l[id] !== undefined) { if (ti === 'res') delete l[id]; else l[id] = ti; }
+        const res = s.reserves.filter((x) => x !== id);
+        return {
+          teams: s.teams.map((t, i) => { const f = t.filter((x) => x !== id); return i === ti ? [...f, id] : f; }),
+          reserves: ti === 'res' ? [...res, id] : res,
+          locks: l, dragId: null, dropTeam: null,
+        };
+      });
+    };
+    const startDrag = (id) => (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); this.setState({ dragId: id }); };
+    const endDrag = () => this.setState({ dragId: null, dropTeam: null });
+    const toggleLock = (id, ti) => () => this.setState((s) => {
+      const l = { ...s.locks };
+      if (l[id] === ti) delete l[id]; else l[id] = ti;
+      return { locks: l };
+    });
+
+    const teamCards = (hasTeams ? liveTeams : []).map((t, ti) => {
+      const c = teamColor(ti);
+      return {
+        letter: LETTERS[ti], name: 'Time ' + LETTERS[ti],
+        mark: c.mark, ink: c.ink, tint: c.tint, ring: c.ring,
+        dropBg: dropTeam === ti && dragId ? c.drop : 'transparent',
+        share: String(Math.max(0.1, sizesEqual ? totals[ti] : avgs[ti])),
+        count: t.length + (t.length === 1 ? ' jogador' : ' jogadores'),
+        total: fmt(totals[ti]),
+        avg: t.length ? fmt(totals[ti] / t.length) : '–',
+        emptyAdmin: t.length === 0 && isAdmin,
+        over: (e) => { if (!isAdmin) return; e.preventDefault(); if (this.state.dropTeam !== ti) this.setState({ dropTeam: ti }); },
+        drop: (e) => { if (!isAdmin) return; e.preventDefault(); moveTo(ti); },
+        players: t.map((id, i) => {
+          const locked = locks[id] === ti;
+          return {
+            index: i + 1, name: byId[id].name, ratingLabel: fmt(byId[id].rating), aria: fmt(byId[id].rating) + ' estrelas',
+            locked, toggleLock: toggleLock(id, ti),
+            lockPath: locked ? LOCK_ON : LOCK_OFF,
+            lockColor: locked ? 'var(--acc-ink)' : '#b9bccb',
+            lockBg: locked ? 'var(--acc-tint)' : 'transparent',
+            lockAria: locked ? 'Destravar ' + byId[id].name : 'Travar ' + byId[id].name + ' neste time',
+            dragStart: startDrag(id), dragEnd: endDrag,
+          };
+        }),
+      };
+    });
+
+    const lockedCount = active.filter((p) => locks[p.id] !== undefined && locks[p.id] < teamCount).length;
+    const buildText = () => {
+      const day = gDate ? cap(gShort) : cap(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }));
+      const lines = ['🏐 *Escalação · Vôlei*', day + ' · ' + liveTeams.flat().length + ' jogadores', ''];
+      liveTeams.forEach((t, ti) => {
+        lines.push('*Time ' + LETTERS[ti] + '*');
+        t.forEach((id, i) => lines.push((i + 1) + '. ' + byId[id].name + (copyStars ? ' ★' + fmt(byId[id].rating) : '')));
+        lines.push('');
+      });
+      if (resIds.length) lines.push('Reservas: ' + resIds.map((id) => byId[id].name).join(', '));
+      return lines.join('\n').trim();
+    };
+    const dayLabel = gDate ? gWeekday + ' · ' + game.time : 'Sem jogo marcado';
+    const editing = isAdmin && !!gameEdit;
+    const memberNoPlayers = !wantsAdmin && players.length === 0;
+    const showApp = !showLogin && !memberNoPlayers;
+    const canElenco = isAdmin || (showStars && players.length > 0);
+    const curTab = canElenco ? tab : 'jogo';
+    const setTab = (t) => () => this.setState({ tab: t, modalOpen: false });
+
+    const gameVals = {
+      showLogin, memberNoPlayers,
+      showJogo: showApp && curTab === 'jogo',
+      showElenco: showApp && curTab === 'elenco',
+      showTabs: showApp && canElenco,
+      tabs: [
+        { key: 'jogo', label: 'Escalação', hasCount: false, count: '' },
+        { key: 'elenco', label: 'Elenco', hasCount: true, count: active.length + '/' + players.length },
+      ].map((t) => ({ ...t, go: setTab(t.key), current: curTab === t.key ? 'page' : undefined,
+        color: curTab === t.key ? 'var(--color-text)' : 'var(--muted)',
+        line: curTab === t.key ? 'inset 0 -2px 0 var(--color-text)' : 'none' })),
+      goElenco: setTab('elenco'),
+      hasGameDate: !!game,
+      loginPass, loginError, hasLoginError: !!loginError,
+      loginDisabled: !loginPass,
+      onLoginPass: (e) => this.setState({ loginPass: e.target.value, loginError: '' }),
+      login: (e) => {
+        e.preventDefault();
+        if (this.state.loginPass === '1234') this.setState({ loggedIn: true, loginPass: '', loginError: '' });
+        else this.setState({ loginError: 'Senha incorreta.', loginPass: '' });
+      },
+      logout: () => this.setState({ loggedIn: false, modalOpen: false, gameEdit: null, confirmDel: false, hover: null, dragId: null, tab: 'jogo' }),
+      gameView: !!game && !editing && !(isAdmin && confirmDel),
+      gameConfirm: isAdmin && confirmDel && !!game && !editing,
+      gameEditing: editing,
+      gameEmpty: !game && !editing,
+      gameWeekday: gWeekday, gameTime: game ? game.time : '', gameShort: gShort, gameRel: gRel,
+      gameRelStyle: pill(past
+        ? { background: 'var(--line)', color: 'var(--muted)' }
+        : { background: 'var(--acc-tint)', color: 'var(--acc-ink)', boxShadow: 'inset 0 0 0 1px var(--acc-line)' }),
+      emptyGameHint: isAdmin ? 'Defina o dia e a hora para avisar o grupo.' : 'O organizador ainda não definiu o dia e a hora.',
+      gameFormTitle: game ? 'Alterar data do jogo' : 'Marcar jogo',
+      todayIso, editDate: gameEdit ? gameEdit.date : '', editTime: gameEdit ? gameEdit.time : '',
+      gameError, hasGameError: !!gameError,
+      onEditDate: (e) => this.setState({ gameEdit: { ...this.state.gameEdit, date: e.target.value }, gameError: '' }),
+      onEditTime: (e) => this.setState({ gameEdit: { ...this.state.gameEdit, time: e.target.value }, gameError: '' }),
+      startEdit: () => this.setState({ gameEdit: game ? { ...game } : { date: '', time: '19:00' }, gameError: '', confirmDel: false }),
+      cancelEdit: () => this.setState({ gameEdit: null, gameError: '' }),
+      saveGame: (e) => {
+        e.preventDefault();
+        const g = this.state.gameEdit;
+        if (!g.date || !g.time) return this.setState({ gameError: 'Preencha o dia e a hora.' });
+        if (new Date(g.date + 'T' + g.time) < new Date()) return this.setState({ gameError: 'Escolha um dia e uma hora que ainda não passaram.' });
+        this.setState({ game: { date: g.date, time: g.time }, gameEdit: null, gameError: '' });
+      },
+      askDelete: () => this.setState({ confirmDel: true }),
+      cancelDelete: () => this.setState({ confirmDel: false }),
+      confirmDelete: () => this.setState({ game: null, confirmDel: false }),
+    };
+
+    const slots = mTeams * mSize, n = active.length;
+    const good = spread <= tol, ok = spread <= tol * 3;
+    const playing = hasTeams ? liveTeams.flat().length : 0;
+    const heroStats = hasTeams
+      ? [{ label: 'Em quadra', value: String(playing), unit: '' },
+         { label: 'No banco', value: String(resIds.length), unit: '' },
+         { label: 'Formato', value: teamCount + '×' + teamSize, unit: '' }]
+      : [{ label: 'Convocados', value: String(active.length), unit: ' /' + players.length },
+         { label: 'Formato', value: teamCount + '×' + teamSize, unit: '' }];
+
+    return {
+      themeVars: THEME, dayLabel,
+      isAdmin, isMember: !isAdmin, showStars,
+      canDrag: isAdmin, rowCursor: isAdmin ? 'grab' : 'default',
+      adminSetup: isAdmin && !hasTeams,
+      memberWaiting: !isAdmin && !hasTeams,
+      memberEmptyTitle: players.length === 0 ? 'O elenco ainda está vazio' : 'Os times ainda não foram sorteados',
+      memberEmptyBody: players.length === 0 ? 'O organizador ainda não cadastrou os jogadores. Quando o elenco estiver pronto e os times forem sorteados, tudo aparece aqui.' : 'Assim que o organizador sortear, as escalações aparecem aqui.',
+      memberEmptyIcon: 'M237.66,178.34a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L212.69,192H200.94a72.12,72.12,0,0,1-58.59-30.15l-41.72-58.4A56.1,56.1,0,0,0,55.06,80H32a8,8,0,0,1,0-16H55.06a72.12,72.12,0,0,1,58.59,30.15l41.72,58.4A56.1,56.1,0,0,0,200.94,176h11.75l-10.35-10.34a8,8,0,0,1,11.32-11.32Z',
+      ...gameVals,
+      heroStats,
+      roleLabel: showLogin ? 'Acesso restrito' : isAdmin ? 'Organizador' : 'Membro',
+      levelHeader: 'Nível',
+      memberRows: players.slice().sort((a, b) => (b.active - a.active) || b.rating - a.rating).map((p) => ({
+        name: p.name, initial: initialOf(p.name), out: !p.active, opacity: p.active ? 1 : 0.5,
+        ratingLabel: fmt(p.rating), aria: fmt(p.rating) + ' estrelas', stars: fillOf(p.rating),
+      })),
+      activeCount: active.length, totalCount: players.length,
+      newName, newRatingLabel: fmt(hv('new') ?? newRating),
+      newStars: this.starsFor(hv('new') ?? newRating, (v) => this.setState({ newRating: v }), 'new'),
+      newStarsLeave: () => this.setState({ hover: null }),
+      onNewName: (e) => this.setState({ newName: e.target.value }),
+      addDisabled: !newName.trim(),
+      addPlayer: (e) => {
+        e.preventDefault();
+        const name = this.state.newName.trim();
+        if (!name) return;
+        this.setState((s) => ({ players: [{ id: 'p' + Date.now(), name, rating: s.newRating, active: true }, ...s.players], newName: '' }));
+      },
+      poolLabel: active.length + ' de ' + players.length + ' convocados',
+      selectAll: () => this.setState((s) => ({ players: s.players.map((p) => ({ ...p, active: true })) })),
+      selectNone: () => this.setState((s) => ({ players: s.players.map((p) => ({ ...p, active: false })) })),
+      playerRows,
+      configLabel: teamCount + ' times × ' + teamSize,
+      step1Dot: Object.assign({ width: '28px', height: '28px', borderRadius: '999px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 600 },
+        active.length >= 2 ? { background: 'var(--color-accent)', color: 'var(--color-surface)' } : { color: 'var(--muted)', boxShadow: 'inset 0 0 0 1px var(--line-2)' }),
+      draft: () => {
+        const r = this.balance(active, teamCount, teamSize, this.state.locks, this.state.reserves);
+        this.setState({ teams: r.teams, reserves: r.reserves, copyFallback: '' });
+      },
+      openModal: () => this.setState({ modalOpen: true, mTeams: teamCount, mSize: teamSize }),
+      closeModal: () => this.setState({ modalOpen: false }),
+      stopClick: (e) => e.stopPropagation(),
+      modalOpen, mTeams, mSize,
+      presets: [[2, 6], [2, 4], [3, 4]].map(([t, z]) => {
+        const on = mTeams === t && mSize === z;
+        return {
+          big: t + ' × ' + z, small: t + ' times de ' + z, on,
+          shadow: on ? 'inset 0 0 0 1.5px var(--color-accent)' : 'inset 0 0 0 1px var(--line-2)',
+          bg: on ? 'var(--acc-tint)' : 'var(--color-surface)',
+          pick: () => this.setState({ mTeams: t, mSize: z }),
+        };
+      }),
+      mTeamsMinus: () => this.setState((s) => ({ mTeams: Math.max(2, s.mTeams - 1) })),
+      mTeamsPlus: () => this.setState((s) => ({ mTeams: Math.min(8, s.mTeams + 1) })),
+      mSizeMinus: () => this.setState((s) => ({ mSize: Math.max(1, s.mSize - 1) })),
+      mSizePlus: () => this.setState((s) => ({ mSize: Math.min(12, s.mSize + 1) })),
+      mFillPct: (Math.min(n, slots) / Math.max(n, slots, 1)) * 100 + '%',
+      mOverPct: (n > slots ? (n - slots) / n : 0) * 100 + '%',
+      mSummary: (() => {
+        const lk = hasTeams && lockedCount ? ' ' + lockedCount + (lockedCount === 1 ? ' jogador travado será mantido.' : ' jogadores travados serão mantidos.') : '';
+        if (n < mTeams) return 'Convoque pelo menos ' + mTeams + ' jogadores (um por time).';
+        if (n > slots) return slots + ' vagas · ' + (n - slots) + (n - slots === 1 ? ' convocado fica' : ' convocados ficam') + ' no banco.' + lk;
+        if (n === slots) return slots + ' vagas · todos os ' + n + ' convocados jogam.' + lk;
+        return n + ' convocados para ' + slots + ' vagas · alguns times ficam com menos jogadores.' + lk;
+      })(),
+      mDisabled: active.length < mTeams,
+      confirmLabel: hasTeams ? 'Sortear de novo' : 'Sortear',
+      confirmModal: () => {
+        const r = this.balance(active, mTeams, mSize, this.state.locks, this.state.reserves);
+        this.setState({ teamCount: mTeams, teamSize: mSize, teams: r.teams, reserves: r.reserves, copyFallback: '', modalOpen: false });
+      },
+      redrawLabel: 'Sortear de novo' + (lockedCount ? ' · ' + lockedCount + (lockedCount === 1 ? ' travado' : ' travados') : ''),
+      draftDisabled: active.length < teamCount,
+      hasTeams,
+      showBalance: hasTeams && showStars,
+      spreadLabel: 'Diferença de ' + fmt(spread) + ' ★' + (sizesEqual ? '' : ' na média por jogador'),
+      balanceTag: good ? 'Equilibrado' : ok ? 'Quase parelho' : 'Desequilibrado',
+      balanceTagStyle: pill(good
+        ? { background: 'oklch(0.95 0.05 155)', color: 'oklch(0.42 0.10 155)', boxShadow: 'inset 0 0 0 1px oklch(0.88 0.07 155)' }
+        : ok ? { background: 'var(--line)', color: 'var(--muted)' }
+        : { background: 'var(--gold-tint)', color: 'var(--gold-ink)', boxShadow: 'inset 0 0 0 1px var(--gold-line)' }),
+      teamCards,
+      showAvg: showStars && (this.props.showAverages ?? true),
+      hasReserves: hasTeams && resIds.length > 0,
+      reserveLabel: 'Banco · ' + resIds.length,
+      reserveChips: resIds.map((id) => ({ name: byId[id].name, ratingLabel: fmt(byId[id].rating), dragStart: startDrag(id), dragEnd: endDrag })),
+      resBg: dropTeam === 'res' && dragId ? 'var(--acc-tint)' : 'var(--color-surface)',
+      resOver: (e) => { if (!isAdmin) return; e.preventDefault(); if (this.state.dropTeam !== 'res') this.setState({ dropTeam: 'res' }); },
+      resDrop: (e) => { if (!isAdmin) return; e.preventDefault(); moveTo('res'); },
+      hasOutside: outside > 0,
+      outsideLabel: outside ? outside + (outside === 1 ? ' convocado ficou' : ' convocados ficaram') + ' de fora — sorteie de novo para incluir.' : '',
+      canCopy: isAdmin && hasTeams,
+      previewText: hasTeams ? buildText() : '',
+      copyLabel: copied ? 'Copiado' : 'Copiar escalação',
+      copyIcon: copied ? CHECK_ICON : COPY_ICON,
+      copyStars,
+      toggleCopyStars: () => this.setState((s) => ({ copyStars: !s.copyStars })),
+      copy: () => {
+        const text = buildText();
+        const done = () => {
+          this.setState({ copied: true, copyFallback: '' });
+          setTimeout(() => this.setState({ copied: false }), 2000);
+        };
+        try { navigator.clipboard.writeText(text).then(done, () => this.setState({ copyFallback: text })); }
+        catch (e) { this.setState({ copyFallback: text }); }
+      },
+      hasFallback: !!copyFallback,
+    };
+  }
+}
+</script>
+</body>
+</html>

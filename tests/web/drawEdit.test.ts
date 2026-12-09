@@ -102,7 +102,7 @@ describe('canMoveToTeam', () => {
     const r = canMoveToTeam(base(), 'c', 0)
     expect(r).toEqual({
       ok: false,
-      reason: 'Time A está cheio (2 jogadores). Troque com alguém ou mova alguém para as reservas.',
+      reason: 'Time A está cheio (2 jogadores). Troque com alguém ou mova alguém para o banco.',
     })
   })
   it('quem está nas reservas entra em time cheio', () => {

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Player } from '../../shared/types'
 import { buildWhatsAppText } from '../../shared/whatsapp'
-
-const COPY_ICON =
-  'M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208V208Z'
+import { Icon } from './icons'
 
 type Props = { date: string; time?: string; teams: Player[][]; reserves: Player[] }
 
@@ -41,49 +39,55 @@ export function CopyBar({ date, time, teams, reserves }: Props) {
     }
   }
 
+  const preview = text()
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-navy px-[18px] py-4 text-navy-ink">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[15px] font-medium">Mandar no grupo</span>
-          <span className="text-[13px] text-navy-muted">Copia a escalação pronta para colar no WhatsApp.</span>
+    <section aria-labelledby="share-title" className="flex flex-wrap overflow-hidden rounded-2xl bg-surface shadow-md">
+      <div className="flex flex-[1_1_320px] flex-col justify-between gap-6 p-[28px]">
+        <div className="flex flex-col gap-2">
+          <span className="text-[12px] font-medium tracking-[0.08em] text-acc-ink uppercase">Compartilhar</span>
+          <h2 id="share-title" className="m-0 text-[24px] font-semibold tracking-[-0.025em]">
+            Mandar no grupo
+          </h2>
+          <span className="max-w-[360px] text-[14px] text-muted text-pretty">
+            A escalação sai formatada para o WhatsApp. Confira a prévia ao lado e copie.
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-[14px]">
-          <label className="flex cursor-pointer items-center gap-[6px] text-[13px] text-navy-ink">
+        <div className="flex flex-col gap-[14px]">
+          <label className="flex w-fit cursor-pointer items-center gap-[10px] text-[14px]">
             <input
               type="checkbox"
-              className="m-0 size-4 accent-gold"
+              className="m-0 size-4 accent-accent"
               checked={includeStars}
               onChange={(e) => {
                 setIncludeStars(e.target.checked)
               }}
             />
-            Incluir estrelas
+            Incluir estrelas de cada jogador
           </label>
-          <button
-            type="button"
-            className="flex cursor-pointer items-center gap-2 rounded-md border-0 bg-gold px-4 py-[9px] text-[14px] font-medium text-ink-on-gold hover:bg-gold-soft"
-            onClick={() => void copy()}
-          >
-            <svg viewBox="0 0 256 256" width="15" height="15" aria-hidden="true">
-              <path fill="currentColor" d={COPY_ICON} />
-            </svg>
-            {copied ? 'Copiado ✓' : 'Copiar escalação'}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="btn btn-primary h-[40px] px-[18px]" onClick={() => void copy()}>
+              <Icon name={copied ? 'check' : 'copy'} size={15} />
+              {copied ? 'Copiado' : 'Copiar escalação'}
+            </button>
+            {showFallback && (
+              <span role="alert" className="text-[13px] text-gold-ink">
+                Não deu para copiar sozinho — clique na prévia para selecionar tudo.
+              </span>
+            )}
+          </div>
         </div>
       </div>
-      {showFallback && (
-        <>
-          <textarea
-            readOnly
-            className="rounded-sm border-0 bg-surface p-[10px] font-[inherit] text-[13px] text-text"
-            rows={Math.min(14, text().split('\n').length + 1)}
-            value={text()}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-          <span className="text-[13px] text-navy-muted">Copie o texto acima manualmente</span>
-        </>
-      )}
-    </div>
+      <div className="flex min-w-0 flex-[1_1_340px] bg-bg p-6 shadow-[-1px_0_0_var(--line),0_-1px_0_var(--line)]">
+        <textarea
+          readOnly
+          aria-label="Prévia da mensagem"
+          className="m-0 block max-h-[340px] min-h-[160px] flex-1 resize-none rounded-[14px_14px_14px_4px] border-0 bg-surface px-[18px] py-4 font-[inherit] text-[13px] leading-[1.6] text-text shadow-sm"
+          rows={preview.split('\n').length + 1}
+          value={preview}
+          onFocus={(e) => e.currentTarget.select()}
+          onClick={(e) => e.currentTarget.select()}
+        />
+      </div>
+    </section>
   )
 }

@@ -11,7 +11,7 @@ const noop = () => {}
 
 it('o formulário abre com o dia e a hora do jogo ativo e com o jogo novo depois que ele muda', () => {
   const { rerender } = render(<GameBar game={G1} setGame={noop} onUnauthorized={noop} />)
-  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Alterar' }))
+  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Alterar data' }))
   const day = () => screen.getByLabelText('Dia') as HTMLInputElement
   const hour = () => screen.getByLabelText('Hora') as HTMLInputElement
   open()

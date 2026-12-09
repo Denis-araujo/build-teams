@@ -6,14 +6,15 @@ import { SaveBar } from '../components/SaveBar'
 import { GameBar } from '../components/GameBar'
 import { SettingsToggle } from '../components/SettingsToggle'
 import { useAdminData } from '../hooks/useAdminData'
-import { SiteHeader } from '../components/SiteHeader'
-import { formatDayLabel } from '../format'
+import { Alert } from '../components/Alert'
+import { PAGE_X, SiteHeader, type Tab } from '../components/SiteHeader'
 import LoginPage from './LoginPage'
 
 function AdminFrame({ onLoggedOut }: { onLoggedOut: () => void }) {
   const data = useAdminData()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('jogo')
   const { dirty, save, discard, reload } = data
 
   // Edições não salvas só existem nesta aba: avisa antes de fechar ou recarregar.
@@ -57,64 +58,58 @@ function AdminFrame({ onLoggedOut }: { onLoggedOut: () => void }) {
     onLoggedOut()
   }
 
+  const paidSet = new Set(data.game?.paid ?? [])
+  const rosterCount =
+    data.status === 'ready' ? `${data.players.filter((p) => paidSet.has(p.id)).length}/${data.players.length}` : ''
+
   return (
     <>
       <SiteHeader
-        roleLabel="Administrador"
-        subtitle={
-          data.status === 'ready'
-            ? data.game
-              ? formatDayLabel(data.game.date, data.game.time)
-              : 'Sem jogo marcado'
-            : undefined
-        }
+        roleLabel="Organizador"
         onLogout={() => void logout()}
+        tabs={data.status === 'ready' ? { current: tab, onChange: setTab, rosterCount } : undefined}
       />
-      <main className="flex flex-wrap gap-[28px] px-[28px] pt-[24px] pb-[56px] items-start max-w-[1440px] mx-auto box-border">
-        {/* Carregando ou com erro ainda não há coluna "Times": o h1 único da tela fica só para leitores de tela. */}
-        {(data.status === 'loading' || data.status === 'error') && <h1 className="sr-only">Times</h1>}
+      <main className={`${PAGE_X} flex flex-col gap-10 pt-[clamp(28px,5vw,56px)] ${dirty ? 'pb-[140px]' : 'pb-24'}`}>
+        {/* Carregando ou com erro ainda não há título: o h1 único da tela fica só para leitores de tela. */}
+        {(data.status === 'loading' || data.status === 'error') && <h1 className="sr-only">Escalação</h1>}
         {data.status === 'error' && (
-          <p className="px-3 py-2 rounded-sm bg-gold-tint text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]" role="alert">
+          <Alert>
             Não foi possível carregar os dados.{' '}
-            <button className="btn btn-ghost" type="button" onClick={() => void data.reload()}>
+            <button className="btn btn-ghost px-1 py-0 text-[13px]" type="button" onClick={() => void data.reload()}>
               Tentar de novo
             </button>
-          </p>
+          </Alert>
         )}
         {/* Depois de um 404/409 o rascunho é descartado e a barra de salvar some: o aviso fica aqui. */}
         {data.status === 'ready' && !dirty && saveError && (
-          <p className="w-full m-0 px-3 py-2 rounded-sm bg-gold-tint text-gold-ink shadow-[inset_0_0_0_1px_var(--gold-soft)]" role="alert">
+          <Alert>
             {saveError}{' '}
-            <button className="btn btn-ghost" type="button" onClick={() => setSaveError(null)}>
+            <button className="btn btn-ghost px-1 py-0 text-[13px]" type="button" onClick={() => setSaveError(null)}>
               Ok
             </button>
-          </p>
+          </Alert>
         )}
-        {data.status === 'ready' && (
-          <>
-            {/* display:contents: o aside "Elenco" e a coluna "Times" são filhos diretos do <main>, como no v4. */}
-            <section aria-label="Jogadores e sorteio" className="contents">
-              <PlayersPanel
-                players={data.players}
-                game={data.game}
-                onPlayersChange={data.setPlayers}
-                onGameChange={data.editGame}
-                onPlayerArchived={data.playerArchived}
-                onUnauthorized={onLoggedOut}
-                externalBusy={saving}
-                footer={
-                  <SettingsToggle settings={data.settings} setSettings={data.setSettings} onUnauthorized={onLoggedOut} />
-                }
-              />
-              <DrawArea
-                gameCard={<GameBar game={data.game} setGame={data.setGame} onUnauthorized={onLoggedOut} />}
-                game={data.game}
-                players={data.players}
-                onGameChange={data.editGame}
-                externalBusy={saving}
-              />
-            </section>
-          </>
+        {data.status === 'ready' && tab === 'jogo' && (
+          <DrawArea
+            gameCard={<GameBar game={data.game} setGame={data.setGame} onUnauthorized={onLoggedOut} />}
+            onReviewRoster={() => setTab('elenco')}
+            game={data.game}
+            players={data.players}
+            onGameChange={data.editGame}
+            externalBusy={saving}
+          />
+        )}
+        {data.status === 'ready' && tab === 'elenco' && (
+          <PlayersPanel
+            players={data.players}
+            game={data.game}
+            onPlayersChange={data.setPlayers}
+            onGameChange={data.editGame}
+            onPlayerArchived={data.playerArchived}
+            onUnauthorized={onLoggedOut}
+            externalBusy={saving}
+            footer={<SettingsToggle settings={data.settings} setSettings={data.setSettings} onUnauthorized={onLoggedOut} />}
+          />
         )}
       </main>
       {data.status === 'ready' && dirty && (
